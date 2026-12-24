@@ -1,0 +1,11 @@
+db_connection_exhaustion           5 / 5
+db_readonly_mode                  10 / 10
+deployment_zero_replicas          17 / 17
+gateway_misrouted                 19 / 19
+missing_secret_binding            24 / 24
+mysql_invalid_credentials         23 / 24
+mysql_invalid_port                22 / 22
+pod_network_delay                 37 / 47
+service_dns_resolution_failure     0 / 18
+service_sidecar_port_conflict     18 / 18
+all                              175 / 204  (85.8%)
