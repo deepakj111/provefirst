@@ -28,8 +28,8 @@ I use it for permission and measure the blind spot by hand.
 Published results often favour the simpler agent, both on
 [multi-hop questions at equal token budgets](https://arxiv.org/abs/2604.02460) and on
 [root cause analysis](https://arxiv.org/abs/2610.35767). In the Cloud-OpsBench paper, adding a reflection step
-moved one model's TrainTicket accuracy from 0.55 to 0.57 for 1.8 times the tokens. The skeptic is a single call that has to
-produce new evidence. If it stops as many right answers as wrong ones, it goes.
+moved one model's TrainTicket accuracy from 0.55 to 0.57 for 1.8 times the tokens. The skeptic is a single call
+that has to produce new evidence. If it stops as many right answers as wrong ones, it goes.
 
 ### Missing data is not evidence
 
@@ -38,12 +38,19 @@ says "No resources found" for namespaces nobody captured: in one case, deploymen
 pods there are listed. An agent could quote either as proof of a fault. Matching on the message text wasn't
 enough, so the gateway checks what the snapshot covers.
 
-### No workflow framework
+### LangGraph for progress, the ledger for facts
 
-LangGraph was in the first design, to pause for approval and resume later. The ledger already records that. An
-action with no approval is a paused case. Keeping a second record of progress meant deciding which one to
-believe after a crash, and a resumed node runs again from its start, which could create a second action for one
-case. A short function that reads the ledger and returns the next step replaces it.
+A case can wait a long time for approval, and an investigation makes many paid model calls before that.
+LangGraph saves progress after each step, so a crash or a pause resumes from the last finished step without
+paying for the earlier ones again.
+
+It runs an interrupted step again from its start, which would be dangerous if that step had created an action.
+So each step looks for its own ledger row before writing one, the ledger allows one fix per case, and the
+approval step only reads. Whether something was approved or applied is always read from the ledger, never from
+LangGraph's saved state. Applying a fix is outside the graph, in the action server.
+
+A loop over the ledger would also work, with less to install. It would need its own way to save the
+investigator's conversation.
 
 ### MCP where there is a process boundary
 

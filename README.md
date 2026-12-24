@@ -25,7 +25,7 @@ person can roll back or restart at any time, and during a serious outage
 5. If anything is missing, the case goes to a person with what was confirmed, what was ruled out, and the best
    guess marked as unconfirmed.
 
-It is written in Python, uses Gemini 3.5 Flash-Lite, and talks to its tools over MCP.
+It will be written in Python with LangGraph, use Gemini 3.5 Flash-Lite, and talk to its tools over MCP.
 
 ## Status
 

@@ -26,6 +26,9 @@ flowchart TD
 Two boxes use a language model: the investigator, which runs a tool loop, and the skeptic, which is a single
 call. Recorded incidents stop at the gate because there is nothing to fix.
 
+LangGraph runs the steps from the investigator to the approval and saves progress after each one, so a case can
+wait for a person or survive a restart. The ledger holds the facts: evidence, approvals and what was changed.
+
 ## Evidence gateway
 
 All tool calls go through one module. It validates arguments, stores the full output under an ID such as `E4`,
@@ -91,8 +94,8 @@ A table maps causes to actions, and the action's target must be the diagnosed co
 the table are handed over. Code picks the configuration version, not the model.
 
 Approval covers one exact action and its undo, and expires after ten minutes. Both are signed with a key that
-the agent process doesn't have, so the agent can't approve its own proposal or alter an approved one. Approval records who took responsibility. It
-shouldn't be relied on to catch a persuasive mistake.
+the agent process doesn't have, so the agent can't approve its own proposal or alter an approved one. Approval
+records who took responsibility. It shouldn't be relied on to catch a persuasive mistake.
 
 ## Crashes during a fix
 
