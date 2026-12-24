@@ -1,0 +1,25 @@
+Baseline trial on five development cases, 24 December 2026
+gemini-3.5-flash-lite, medium reasoning effort, 20 steps, one run per case
+
+Unusable replies are ones the benchmark's parser rejected. Each still uses up a step.
+
+Tool calls written as text, as the benchmark ships (--text-calls)
+case            answer   replies  unusable    tokens  dollars
+startup/1       right         16        12   102,597   0.0394
+runtime/40      right          8         5    48,384   0.0162
+runtime/57      none          20        16   240,660   0.0798
+service/1       right         20        17   118,602   0.0440
+performance/1   wrong         20        16   177,450   0.0606
+all                           84        66   687,693   0.2399
+
+The same tools offered as function calls (default)
+case            answer   replies  unusable    tokens  dollars
+startup/1       right          4         0    37,851   0.0140
+runtime/40      right          3         0    31,645   0.0108
+runtime/57      right          8         0   110,760   0.0351
+service/1       right          8         0   177,615   0.0528
+performance/1   wrong         19         0   626,001   0.1897
+all                           42         0   983,872   0.3025
+
+A first attempt at performance/1 with function calls stopped at its spending limit and was repeated.
+Five cases are enough to find problems and estimate cost. They say nothing about accuracy.

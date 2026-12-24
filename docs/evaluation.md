@@ -55,8 +55,9 @@ The last five faults are not used in development and are reported separately.
 
 ### Systems
 
-- The benchmark's baseline agent, [run](../evals/baseline.py) with its own prompt, loop and tools. Only the model
-  client is replaced, to record full token use and to throw away runs that hit an API failure.
+- The benchmark's baseline agent, [run](../evals/baseline.py) with its own prompt, loop and tools. Two things
+  are repaired. Its tools are offered as function calls, because this model rarely writes them correctly as text.
+  Its model client records full token use and throws away runs that hit an API failure.
 - ProveFirst. Its answer is saved at three points in the same run: before the quote check, after it, and after
   the disproof test. This shows what each check changes without paying for separate runs.
 - The baseline with a free gate: it hands over unless its three runs agree. If this separates right from wrong
@@ -157,6 +158,12 @@ no saved response, so it fails until the case is recorded again.
 This catches mistakes in the code around the model. It doesn't measure the model.
 
 ## Changes
+
+**24 December 2026, after a [five-case trial](../results/baseline-trial.txt) of the baseline.**
+
+- The benchmark expects tool calls as plain text. 66 of 84 replies were rejected for their format and used up
+  steps. In one case the right answer was rejected and the run ended without one. ProveFirst will use function
+  calls, so it would have won for a reason that has nothing to do with evidence. The baseline now uses them too.
 
 **24 December 2026, before any agent run.** Design review and an audit of the dataset.
 

@@ -77,7 +77,7 @@ transaction, using a login that only the action server has.
 
 The final benchmark is 810 runs with many model calls in each, so the model has to be cheap. Gemini 3.5
 Flash-Lite lets me run every case three times, and I'd rather have repeated runs of a small model than one run
-of a large one. The cost per case hasn't been measured yet.
+of a large one. In the [trial](../results/baseline-trial.txt), a baseline case cost between 1 and 19 cents.
 
 The baseline uses the same model, so a difference between the systems doesn't come from the model. The results
 will only describe this one. A stronger model might need the checks less, and that isn't tested here.
