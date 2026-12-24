@@ -33,7 +33,8 @@ wait for a person or survive a restart. The ledger holds the facts: evidence, ap
 
 All tool calls go through one module. It validates arguments, stores the full output under an ID such as `E4`,
 and returns the ID with an excerpt. An ordinary event listing in the benchmark can run to several hundred
-thousand characters, so the agent asks for more only when it needs to.
+thousand characters, so the agent asks for more, or searches the stored text, only when it needs to. The ledger
+records which parts it was shown.
 
 Each result has a status:
 
@@ -46,7 +47,9 @@ Each result has a status:
 
 The third one exists because recorded incidents can't answer every question. The benchmark's tools return "No
 resources found" both when something is absent and when nobody recorded it. The gateway treats a negative
-answer as real only if that resource type and namespace were captured.
+answer as real only if that resource type and namespace were captured. For a named object, the recorded listing
+must also show that the name isn't there. The agent isn't shown the text of an unrecorded answer, only that
+nobody captured it.
 
 ## Quote check
 

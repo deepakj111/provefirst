@@ -30,15 +30,17 @@ shop it repairs will report metrics through OpenTelemetry.
 
 ## Status
 
-The design and evaluation protocol are written. The agent isn't.
+The evidence gateway and ledger work against the benchmark's tool server. The development and final cases are
+[chosen](evals/split.json), and a [runner](evals/baseline.py) for the benchmark's own agent is ready but hasn't
+been run with a real model. The agent itself isn't written.
 
 One measurement exists. Before building an agent I checked how far fixed rules get on the benchmark: a
 [100-line script](evals/rules.py) with no model diagnoses [175 of 204 cases](results/rules.txt) correctly. A
 high score on this benchmark is therefore weak evidence of a good agent, and the evaluation is built around a
 different measure. [Evaluation](docs/evaluation.md) explains it.
 
-Next, in order: the benchmark's own agent as a baseline, the evidence gateway and investigator, one fix that
-survives a crash, the disproof test and final benchmark run, then the live comparison.
+Next, in order: the baseline run, the investigator and quote check, one fix that survives a crash, the disproof
+test and final benchmark run, then the live comparison.
 
 ## Documentation
 

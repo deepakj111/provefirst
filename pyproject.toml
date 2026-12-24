@@ -5,7 +5,9 @@ description = "An on-call agent that needs checked evidence before it can change
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "mcp>=2.2,<3",
+]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]

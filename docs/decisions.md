@@ -36,8 +36,11 @@ that has to produce new evidence. If it stops as many right answers as wrong one
 
 The benchmark's connectivity tool says "Connection failed" for any port that wasn't recorded. Its resource tool
 says "No resources found" for namespaces nobody captured: in one case, deployments in `kube-system`, although
-pods there are listed. An agent could quote either as proof of a fault. Matching on the message text wasn't
-enough, so the gateway checks what the snapshot covers.
+pods there are listed. Asking for one of those pods by name is worse. In the five cases I checked, every
+`kube-system` pod is in the recorded list and every one is "not found" when queried directly, including the
+cluster's DNS server. An agent looking into a DNS fault could quote that as proof.
+
+Matching on the message text wasn't enough, so the gateway checks what the snapshot covers.
 
 ### LangGraph for progress, the ledger for facts
 
