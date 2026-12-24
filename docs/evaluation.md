@@ -55,7 +55,8 @@ The last five faults are not used in development and are reported separately.
 
 ### Systems
 
-- The benchmark's baseline agent.
+- The benchmark's baseline agent, [run](../evals/baseline.py) with its own prompt, loop and tools. Only the model
+  client is replaced, to record full token use and to throw away runs that hit an API failure.
 - ProveFirst. Its answer is saved at three points in the same run: before the quote check, after it, and after
   the disproof test. This shows what each check changes without paying for separate runs.
 - The baseline with a free gate: it hands over unless its three runs agree. If this separates right from wrong
