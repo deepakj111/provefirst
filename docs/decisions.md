@@ -59,10 +59,25 @@ The benchmark's tools and the action server are separate processes and speak MCP
 agent, so it is a normal module. Tools are called with the official SDK because `langchain-mcp-adapters` 0.3.2
 needs version 1 and the benchmark server needs version 2.
 
-### SQLite for the ledger
+### SQLite for the ledger, Postgres for the shop
 
-A few processes on one machine write a few rows per second at most. The reason to use a database server would be
-to stop the agent from writing approvals, and signing them does that without one.
+A few processes on one machine write a few ledger rows per second at most, which SQLite handles without a
+server. The reason to use a database server would be to stop the agent from writing approvals, and signing them
+does that without one.
+
+The shop needs Postgres because some of its failures are database failures, and SQLite has no passwords or
+connection limits to get wrong. Its configuration is kept in a separate Postgres database, so a broken shop
+password can't block the repair. A configuration change and the action ID that caused it are saved in one
+transaction, using a login that only the action server has.
+
+### One small model
+
+The final benchmark is 810 runs with many model calls in each, so the model has to be cheap. Gemini 3.5
+Flash-Lite lets me run every case three times, and I'd rather have repeated runs of a small model than one run
+of a large one. The cost per case hasn't been measured yet.
+
+The baseline uses the same model, so a difference between the systems doesn't come from the model. The results
+will only describe this one. A stronger model might need the checks less, and that isn't tested here.
 
 ### OpenTelemetry, without a tracing server
 
