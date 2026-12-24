@@ -20,8 +20,8 @@ labels the evidence for each case. Live benchmarks such as [SREGym](https://arxi
 realistic and need a cluster this project doesn't have.
 
 Forty cases are for development. The final test uses 135: every remaining case except for pod network delay,
-which would otherwise dominate, so ten are drawn. Selection uses a fixed seed and is committed before the agent
-is written. The five cases used to try out the baseline are placed in development.
+which would otherwise dominate, so ten are drawn. [Selection](../evals/split.py) uses a fixed seed and is
+committed before the agent is written. The five cases used to try out the baseline are placed in development.
 
 | Fault | Available | Development | Final |
 | --- | ---: | ---: | ---: |
