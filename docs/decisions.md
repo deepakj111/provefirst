@@ -21,7 +21,8 @@ a code or configuration fix. The rule now covers only what the agent's own actio
 A second model could judge whether evidence supports a claim, and would sometimes catch what a text match
 can't. It would also be unpredictable: in [one study](https://arxiv.org/abs/2608.12571), models checking legal
 citations caught 37 to 61% of wrong page references in court opinions. Text matching has a known blind spot, so
-I use it for permission and measure the blind spot by hand.
+I use it for permission and measure the blind spot by hand. A judge model is
+[tested against those hand labels](evaluation.md#can-a-model-judge-the-evidence), outside the gate.
 
 ### One agent and one skeptic call
 

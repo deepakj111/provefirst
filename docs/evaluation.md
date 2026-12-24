@@ -95,6 +95,18 @@ Runs of the same case are averaged, and intervals come from a bootstrap over cas
 about ten points are unlikely to be conclusive. The final test is run once, and anything after a change is
 labelled as a new run.
 
+### Can a model judge the evidence?
+
+The quote check can't tell whether a real quote supports the conclusion. As a side experiment, a judge model
+reads the same 60 accepted diagnoses I label by hand. The labels are finished before I see its answers, and its
+prompt is fixed before the final test.
+
+The result is the share of unsupported diagnoses it catches, the share of good ones it rejects, and Cohen's
+kappa. If few of the 60 turn out to be unsupported, the catch rate will mean little. I am the only labeller, so
+I label 20 of them again a week later and report how often I agree with myself.
+
+The judge has no part in the gate and doesn't affect any other result.
+
 ## Live fixes
 
 A small shop with failures injected on purpose, because a recorded incident can't be repaired.
@@ -135,6 +147,14 @@ and the death of the watcher and of the agent.
 The effect is counted at the target, not read from the ledger. A test fails if an action takes effect twice or
 the ledger's final record is wrong.
 
+## Checks on each pull request
+
+GitHub Actions replays a few development cases through the real flow with saved model responses. They cover an
+accepted diagnosis, an invented quote, a disproved diagnosis and a case with missing data. A changed prompt has
+no saved response, so it fails until the case is recorded again.
+
+This catches mistakes in the code around the model. It doesn't measure the model.
+
 ## Changes
 
 **24 December 2026, before any agent run.** Design review and an audit of the dataset.
@@ -146,3 +166,4 @@ the ledger's final record is wrong.
   within one run.
 - Added the rules script, the agreement gate, and the live runs without evidence checks.
 - Pod network delay is scored separately.
+- Added the judge experiment.
