@@ -63,6 +63,18 @@ needs version 1 and the benchmark server needs version 2.
 A few processes on one machine write a few rows per second at most. The reason to use a database server would be
 to stop the agent from writing approvals, and signing them does that without one.
 
+### OpenTelemetry, without a tracing server
+
+The recovery check needs metrics, and the agent's own cost and timing can use the same format. Prometheus
+accepts OpenTelemetry data directly, so there is no collector, and there are no dashboards because the agent is
+the reader.
+
+I considered Jaeger for tracing requests across services. The only question it would answer is whether checkout
+or the payment provider is slow, and timing outgoing calls by destination answers that with one less server. A
+larger system, where nobody knows in advance which call to time, would need the traces.
+
+The naming rules for model calls were still marked as in development in mid-2026, so the version is pinned.
+
 ### Two fixes
 
 Restoring configuration and restarting cover the failures in the demo. Changing a pool size was a third, but a

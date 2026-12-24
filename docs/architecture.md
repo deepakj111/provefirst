@@ -124,6 +124,21 @@ The change is undone automatically only if things get worse. If nothing improves
 in place and the case is handed over, since a second fault may be hiding the effect. Recovering differently
 from the prediction is recorded separately from recovering as predicted. Neither proves the cause was right.
 
+## Telemetry
+
+The shop's services send metrics to Prometheus through OpenTelemetry. The watcher needs measured error rates.
+Services also time each outgoing call by destination and outcome, which separates a slow checkout service from a
+slow outside provider. Calls that time out are counted, because the standard `httpx` instrumentation leaves them
+out and a hung provider would look like one that was never called.
+
+OpenTelemetry doesn't export a counter until something has touched it, so a service with no errors looks the
+same as one that isn't reporting. Services therefore create their counters at zero, and a missing series counts
+as not recorded. Prometheus also keeps returning a silent service's last value for up to five minutes, so the
+watcher checks the age of each sample.
+
+The agent emits a span for each model and tool call, with tokens, cost and duration. A process that is killed
+loses the spans it had open, so spans are used for cost and debugging only. Decisions read the ledger.
+
 ## Trust boundaries
 
 Log text, anything a shop customer can send, and all model output are untrusted. The operator, the host and the
