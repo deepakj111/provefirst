@@ -1,7 +1,7 @@
 [project]
 name = "provefirst"
 version = "0.1.0"
-description = "An on-call agent that must prove a cause before it can fix anything"
+description = "An on-call agent that needs checked evidence before it can change anything"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"

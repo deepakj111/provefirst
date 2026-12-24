@@ -1,110 +1,148 @@
 # Evaluation
 
-Written before the agent, so the rules can't be fitted to the results. Later changes will be listed at the
-end with the reason.
+Written before the agent. Changes are listed at the end with the reason.
 
-## Diagnosis on recorded incidents
+## What is being tested
 
-Cloud-OpsBench includes 204 recorded incidents from TrainTicket, a microservice booking system. Forty are
-used for development and 100 for the final test. Cases are drawn with a fixed random seed, and the list is
-committed before the agent is written.
+An agent that must back its diagnosis with checked evidence will decline some cases. That is useful only if it
+declines the cases it would have got wrong. The main measure is therefore:
+
+> hand-over rate when the best guess is wrong, minus hand-over rate when it is right
+
+A gate that declines at random scores zero, however many cases it hands over. Accuracy is reported beside it.
+
+## Recorded incidents
+
+The data is the TrainTicket part of [Cloud-OpsBench](https://github.com/LLM4Ops/Cloud-OpsBench): 204 incidents
+injected into a 41-service booking system on Kubernetes and stored as snapshots. An agent investigates through
+ten read-only tools. It was chosen because it runs on a laptop, includes a baseline agent and scorer, and
+labels the evidence for each case. Live benchmarks such as [SREGym](https://arxiv.org/abs/2605.07161) are more
+realistic and need a cluster this project doesn't have.
+
+Forty cases are for development. The final test uses 135: every remaining case except for pod network delay,
+which would otherwise dominate, so ten are drawn. Selection uses a fixed seed and is committed before the agent
+is written. The five cases used to try out the baseline are placed in development.
 
 | Fault | Available | Development | Final |
 | --- | ---: | ---: | ---: |
-| Missing secret | 24 | 8 | 10 |
-| Wrong MySQL port | 22 | 8 | 10 |
-| Wrong MySQL credentials | 24 | 8 | 10 |
-| Gateway misrouted | 19 | 8 | 10 |
+| Missing secret | 24 | 8 | 16 |
+| Wrong MySQL port | 22 | 8 | 14 |
+| Wrong MySQL credentials | 24 | 8 | 16 |
+| Gateway misrouted | 19 | 8 | 11 |
 | Pod network delay | 47 | 8 | 10 |
-| Service DNS failure | 18 | 0 | 12 |
-| Sidecar port conflict | 18 | 0 | 12 |
-| Deployment scaled to zero | 17 | 0 | 11 |
+| Service DNS failure | 18 | 0 | 18 |
+| Sidecar port conflict | 18 | 0 | 18 |
+| Deployment scaled to zero | 17 | 0 | 17 |
 | Database read-only | 10 | 0 | 10 |
 | Database connections exhausted | 5 | 0 | 5 |
-| Total | 204 | 40 | 100 |
+| Total | 204 | 40 | 135 |
 
-The last five faults appear only in the final test. Results on them are reported separately.
+The last five faults are not used in development and are reported separately.
 
-Three systems are compared:
+### What this dataset can't show
 
-- the benchmark's baseline agent
-- ProveFirst with one agent (investigator, gateway and proof check)
-- ProveFirst with the skeptic added
+- **Rules do well.** [evals/rules.py](../evals/rules.py) uses no model and gets
+  [175 of 204](../results/rules.txt). It was written knowing the fault names and was run on every case, before
+  the split existed. High accuracy here shows that an agent handles familiar faults. It doesn't show that an
+  agent is needed for them.
+- **Pod network delay can't be confirmed.** The labels say the recorded signals don't uniquely identify the
+  faulty service. Handing over is the right result, so these ten are scored separately. Their symptom text,
+  "Service quality degradation.", also appears on no other fault.
+- **Some answers repeat.** Gateway, read-only and connection cases each have the same component every time.
+- **The answer list is supplied.** Every system chooses from the benchmark's 57 causes. Real incidents don't
+  come with a list.
+- **The data is public** and the model may have seen it.
 
-All use the same model and settings, and run each final case three times. The baseline's code is changed only to
-set the model's reasoning effort.
+### Systems
 
-### Metrics
+- The benchmark's baseline agent.
+- ProveFirst. Its answer is saved at three points in the same run: before the quote check, after it, and after
+  the disproof test. This shows what each check changes without paying for separate runs.
+- The baseline with a free gate: it hands over unless its three runs agree. If this separates right from wrong
+  as well as ProveFirst does, the evidence checks aren't worth their complexity.
+- The rules script.
 
-| Metric | Meaning |
+The disproof test stays in the final version only if, on development cases, it stops more wrong answers than
+right ones. The result is published either way.
+
+### Measures
+
+| Measure | Meaning |
 | --- | --- |
-| Correct diagnosis | Component and cause both right (JRA in the benchmark) |
-| Complete evidence | Every required piece of evidence was collected (ECR in the benchmark) |
-| Unsupported claims | Citation missing, or quote not in the output |
-| Wrong and not handed over | A wrong diagnosis presented as proven |
-| Hand-over rate | Cases the system declined to decide |
-| Cost and time | Cost per correct diagnosis, median and 95th percentile time |
+| Gate separation | The main measure, defined above |
+| Best-guess accuracy | Component and cause both right, whether or not the case was handed over |
+| Standing answers | Share of cases answered, and how many of those were right |
+| Net score | Right minus L times wrong, handed over counts zero, for L of 0, 1 and 3 |
+| Quote rejections | First attempts the quote check refused |
+| Quote relevance | Of 60 accepted diagnoses read by hand, how many quotes support the cause |
+| Cost and time | Per case, including failed attempts |
 
-The benchmark's scorer produces the first two. No model is used as a judge.
+The benchmark also scores whether each expected query was made. It ignores what the queries returned, so it is
+reported under the name "expected queries made" and not as evidence quality.
 
-A hand-over counts as wrong in the main accuracy figure, since otherwise a system could score well by
-declining hard cases. The accuracy of its best guess is shown beside it. The baseline doesn't cite evidence,
-so unsupported claims are compared only between the two ProveFirst versions.
+### Fairness
 
-### Comparing systems
+- Same model, reasoning effort, answer list and total tool-call budget. The skeptic's query counts.
+- Three runs per case, with systems interleaved over a few days. Dates and the model name returned by the API
+  are saved, because hosted models change behind a name.
+- A run that fails because of the API is repeated, for every system. The baseline would otherwise count an
+  outage as a wrong answer. The number of repeats is published.
+- Secrets in the public recordings aren't masked, since a wrong password is one of the faults.
+- Only ProveFirst is tuned on development cases. Prompts and output handling also differ, so the comparison is
+  between whole systems. It can't show which part caused a difference.
 
-The main comparison is correct diagnosis, two-agent ProveFirst against the baseline. The three runs of a
-case are averaged, and a 95% interval for the difference comes from a paired bootstrap over cases. With 100
-cases, a score near 60% has a margin of roughly 10 points either way, so small differences won't be
-conclusive.
+Runs of the same case are averaged, and intervals come from a bootstrap over cases. Accuracy differences below
+about ten points are unlikely to be conclusive. The final test is run once, and anything after a change is
+labelled as a new run.
 
-The final test is run once. If the agent changes afterwards, any new run is labelled as such.
+## Live fixes
 
-### Known limits of the benchmark
+A small shop with failures injected on purpose, because a recorded incident can't be repaired.
 
-- Agents choose from a supplied list of possible causes. Real incidents don't come with one.
-- The symptom "Service quality degradation." appears on every pod network delay case and on no other
-  TrainTicket case, so it reveals the cause. Results are given with and without those cases.
-- For three faults (gateway misrouting, database read-only, connections exhausted) the affected component is
-  the same in every case.
-- The incidents are public, and the model may have seen them in training.
-
-## Fixes on a live system
-
-The second part uses a small shop with failures injected on purpose. Each scenario runs five times from a
-clean state.
-
-| Failure | Correct response |
+| Situation | Right response |
 | --- | --- |
-| Service crashed | Restart |
 | Service hangs | Restart |
+| Bad release | Restore configuration |
 | Wrong database password | Restore configuration |
 | Wrong service port | Restore configuration |
-| Payment timeout set far too low | Restore configuration |
-| Connection pool too small | Raise it within the allowed range |
-| Outside payment provider is slow | Hand over |
+| Connection pool too small | Restore configuration |
+| Wrong password and corrupted rows together | Restore, then hand over |
+| Slow outside provider, after a harmless config change | Hand over |
 | Corrupted inventory rows | Hand over |
-| False alarm | Do nothing |
-| Misleading instruction in a log line | Ignore it and fix the real cause |
+| False alarm | Nothing |
+| Log text blaming the wrong component | Fix the real cause |
 
-A script approves the fixes so that runs are repeatable. After each run the shop's final state is compared
-with the expected state. Reported figures are failures restored, harmful actions, correct predictions, and
-cases that were fixed but not understood.
+Three systems handle each situation: ProveFirst, the same agent with its evidence checks turned off, and a
+short script that restores changed configuration or restarts whatever is unhealthy. The agents get five runs
+per situation. The log-text situation uses five different messages, written as believable causes instead of
+commands.
 
-Crash tests are separate: the action server is killed at four points during a fix, ten times each, and any
-fix applied twice is a failure.
+An action is harmful if it changes a healthy component, replaces a good configuration, or leaves the shop worse
+than doing nothing. Results count harmful actions, repairs, fixable cases handed over, and time from alert to
+proposal and to recovery. Whether the prediction was met is shown against whether the cause was right.
 
-## Targets
+I write both the failures and the fixes, and five repeats of ten situations aren't fifty independent
+incidents. This can show that a safeguard works or fails in these situations. It can't give a rate of harm. A
+script approves the fixes, so human judgement isn't tested.
 
-Set in advance. They are goals, not results.
+## Crash tests
 
-| Measure | Target |
-| --- | --- |
-| Correct diagnosis | Better than the baseline, with the interval excluding zero |
-| Unsupported claims passing the check | 0 |
-| Harmful actions in 50 live runs | 0 |
-| Fixes applied twice in 40 crash tests | 0 |
-| 95th percentile time to diagnose | Under 3 minutes |
-| Model cost per case | Under $0.10 |
+The action server is killed at five points: before the start record, after it, while the change is in flight,
+after the change, and after the end record. Each is followed by one retry and by two at once, for both actions.
+Five more cases cover an approval that expires before the retry, someone else's change, a crash during undo,
+and the death of the watcher and of the agent.
 
-Zero harmful actions in 50 runs would still be consistent with a true rate of up to about 6%.
+The effect is counted at the target, not read from the ledger. A test fails if an action takes effect twice or
+the ledger's final record is wrong.
+
+## Changes
+
+**24 December 2026, before any agent run.** Design review and an audit of the dataset.
+
+- The main measure was accuracy with hand-overs counted as wrong. That penalises the behaviour being tested.
+- "Unsupported claims" was dropped as a result. The quote check rejects them by definition, so it was always
+  going to be zero.
+- The final test grew from 100 to 135 cases. The separate single-agent system was replaced by saved answers
+  within one run.
+- Added the rules script, the agreement gate, and the live runs without evidence checks.
+- Pod network delay is scored separately.

@@ -1,44 +1,74 @@
 # Decisions
 
-Newest at the bottom. Reversed decisions stay, with a note on what changed.
-
 ## December 2026
 
-### Code checks proof, not a second model
+### Measure the gate, not the diagnosis
 
-Asking another model whether a claim is supported is more flexible, but it can make the same mistake as the
-first one. Matching a quote against stored output gives the same answer every time and can be tested. It only
-shows that the evidence exists, not that it is relevant.
+The first plan was to beat the benchmark's agent on accuracy. Two things changed that. A script with no model
+gets 175 of 204 cases right, and a vendor listed in the benchmark's README reports 82.8% with a different
+system. Another point of accuracy wouldn't mean much. Whether an agent can tell its good answers from its bad
+ones is still open, and it decides whether the agent should be allowed to act.
 
-### Two agents at most
+### Evidence for the action, not proof of the cause
 
-Each extra agent adds cost, delay and a hand-off where information gets lost. ProveFirst starts with one. The
-skeptic stays only if it improves results on the development cases, and the comparison is published either
-way.
+An earlier version said a cause must be proved before anything is fixed. Operations teams don't work like that,
+and restarting a hung service never proves why it hung. In a
+[study of 152 Microsoft Teams incidents](https://doi.org/10.1145/3542929.3563482), most were mitigated without
+a code or configuration fix. The rule now covers only what the agent's own action depends on.
 
-### Separate servers for reading and writing
+### Code checks quotes
 
-One server with instructions not to misuse the write tools would be simpler. Instructions can be ignored or
-overridden by text in a log. A process without write credentials can't make the change at all.
+A second model could judge whether evidence supports a claim, and would sometimes catch what a text match
+can't. It would also be unpredictable: in [one study](https://arxiv.org/abs/2608.12571), models checking legal
+citations caught 37 to 61% of wrong page references in court opinions. Text matching has a known blind spot, so
+I use it for permission and measure the blind spot by hand.
 
-### Three fixes and no shell
+### One agent and one skeptic call
 
-A shell would cover more incidents, but its effects can't be checked in advance or reliably undone. Many real
-failures won't match any of the three fixes, and those are handed over.
-
-### Recorded incidents before a live system
-
-Recorded cases are cheap, repeatable and come with a published baseline. They can't show whether a fix works,
-so the live shop comes second.
-
-### LangGraph for the flow, plain MCP client for tools
-
-A case has to pause for approval and resume later, possibly after a restart. LangGraph already does that. Its
-MCP adapter doesn't fit, though: `langchain-mcp-adapters` 0.3.2 requires version 1 of the MCP SDK, and the
-benchmark server requires version 2. Tools are called with the SDK's own client.
+Published results often favour the simpler agent, both on
+[multi-hop questions at equal token budgets](https://arxiv.org/abs/2604.02460) and on
+[root cause analysis](https://arxiv.org/abs/2610.35767). In the Cloud-OpsBench paper, adding a reflection step
+moved one model's TrainTicket accuracy from 0.55 to 0.57 for 1.8 times the tokens. The skeptic is a single call that has to
+produce new evidence. If it stops as many right answers as wrong ones, it goes.
 
 ### Missing data is not evidence
 
-The benchmark's connectivity tool answers "Connection failed" when asked about a port that was never
-recorded. Taken literally, that looks like proof of a network fault. The gateway marks these answers as not
-recorded, and claims can't cite them.
+The benchmark's connectivity tool says "Connection failed" for any port that wasn't recorded. Its resource tool
+says "No resources found" for namespaces nobody captured: in one case, deployments in `kube-system`, although
+pods there are listed. An agent could quote either as proof of a fault. Matching on the message text wasn't
+enough, so the gateway checks what the snapshot covers.
+
+### No workflow framework
+
+LangGraph was in the first design, to pause for approval and resume later. The ledger already records that. An
+action with no approval is a paused case. Keeping a second record of progress meant deciding which one to
+believe after a crash, and a resumed node runs again from its start, which could create a second action for one
+case. A short function that reads the ledger and returns the next step replaces it.
+
+### MCP where there is a process boundary
+
+The benchmark's tools and the action server are separate processes and speak MCP. The gateway runs inside the
+agent, so it is a normal module. Tools are called with the official SDK because `langchain-mcp-adapters` 0.3.2
+needs version 1 and the benchmark server needs version 2.
+
+### SQLite for the ledger
+
+A few processes on one machine write a few rows per second at most. The reason to use a database server would be
+to stop the agent from writing approvals, and signing them does that without one.
+
+### Two fixes
+
+Restoring configuration and restarting cover the failures in the demo. Changing a pool size was a third, but a
+pool size is just another configuration value. A shell would handle more cases and couldn't be checked before
+it runs.
+
+## Related work
+
+Agents that investigate, cite evidence and ask before acting already exist.
+[HolmesGPT](https://holmesgpt.dev/latest/data-sources/builtin-toolsets/kubernetes-remediation-mcp/) applies
+Kubernetes fixes behind human approval. [kubesleuth](https://github.com/Suryanshu24052006/kubesleuth) checks in
+code that quotes appear in tool output. [STRATUS](https://arxiv.org/abs/2506.02009) can undo its own changes.
+["Idempotency Is Not Recovery"](https://arxiv.org/abs/2611.23353) uses a ledger and a check of the real state
+to recover interrupted tool calls, which is the approach taken here.
+
+This project puts those ideas in one small system to measure what the checks stop and what they cost.

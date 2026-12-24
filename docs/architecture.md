@@ -1,104 +1,143 @@
 # Architecture
 
-This is the intended design. The [README](../README.md) says which parts exist.
+This is the intended design. The [README](../README.md) says what exists.
 
-The model decides what to look at and what it thinks is wrong. It has no write access. Checking evidence,
+The model chooses what to look at and what it thinks is wrong. It has no write access. Checking evidence,
 granting permission and changing the system are ordinary code.
 
 ```mermaid
 flowchart TD
     alert[Alert] --> inv[Investigator]
-    inv <-->|read-only queries| gw[Evidence gateway]
-    skep[Skeptic] <-->|read-only queries| gw
-    gw <--> src[Benchmark or live telemetry]
+    inv <-->|read-only calls| gw[Evidence gateway]
+    gw <--> src[Benchmark or shop telemetry]
     gw --> ledger[(Ledger)]
-    inv -->|claims| proof[Proof check]
-    proof --> skep
-    skep -->|surviving claims| gate[Gate]
+    inv -->|diagnosis| quote[Quote check]
+    quote --> skep[Skeptic writes a test]
+    skep --> run[Code runs the test]
+    run --> gate[Gate]
     gate --> person{Approval}
-    person -->|approved action ID| act[Action server]
-    act --> shop[Live shop]
+    person -->|signed action ID| act[Action server]
+    act --> shop[Demo shop]
     shop --> watch[Recovery watcher]
-    watch -->|undo| act
+    watch -->|undo if worse| act
+    quote & run & gate --> hand[Hand-over note]
 ```
 
-The investigator and the skeptic use a language model. Everything else is plain code. Any step can stop and
-hand the case to a person. Recorded incidents stop at the gate, since there is nothing to fix.
+Two boxes use a language model: the investigator, which runs a tool loop, and the skeptic, which is a single
+call. Recorded incidents stop at the gate because there is nothing to fix.
 
 ## Evidence gateway
 
-The gateway is an MCP server for the agents and an MCP client of the systems being investigated. It
-validates each query, stores the full output under an ID such as `E4`, and returns the ID with an excerpt.
-Some outputs run to hundreds of thousands of characters, so the agent asks for more only when it needs to.
+All tool calls go through one module. It validates arguments, stores the full output under an ID such as `E4`,
+and returns the ID with an excerpt. An ordinary event listing in the benchmark can run to several hundred
+thousand characters, so the agent asks for more only when it needs to.
 
-Each result is marked as data, empty, not recorded or error. Only the first two can support a claim. The
-distinction matters with recorded incidents: a snapshot can't answer a question nobody asked at the time,
-and that must not be read as "nothing is wrong" or "the connection failed".
+Each result has a status:
 
-## Proof check
+| Status | Meaning | Can support a claim |
+| --- | --- | --- |
+| data | The source returned something | yes |
+| empty | The query ran over a known scope and matched nothing | yes |
+| not recorded | The source can't say | no |
+| error | The call failed | no |
 
-A claim is structured data:
+The third one exists because recorded incidents can't answer every question. The benchmark's tools return "No
+resources found" both when something is absent and when nobody recorded it. The gateway treats a negative
+answer as real only if that resource type and namespace were captured.
+
+## Quote check
+
+A diagnosis is structured data:
 
 ```json
 {
-  "statement": "ts-assurance-service cannot start because its secret is missing",
-  "citations": [{ "id": "E4", "quote": "secret \"ts-assurance-mysql\" not found" }]
+  "component": "ts-assurance-service",
+  "cause": "missing_secret_binding",
+  "symptom": { "id": "E2", "quote": "CreateContainerConfigError" },
+  "state": { "id": "E4", "quote": "secret \"ts-assurance-mysql\" not found" }
 }
 ```
 
-It is rejected if `E4` doesn't exist, can't be cited, or doesn't contain the quote. Whitespace is
-normalised, and very short quotes are refused because they match almost anything.
+Both quotes must appear in stored output the agent was shown. One has to be a symptom. The other has to be a
+direct reading of the named component's state or configuration, because the common failure in
+[published traces](https://arxiv.org/abs/2603.00468) is stopping at a suggestive log line.
 
-This catches invented evidence. It does not catch a genuine quote that fails to support the statement. The
-next two checks are aimed at that.
+The check stops invented evidence. It can't tell whether a genuine quote supports the conclusion. The benchmark
+shows how that goes wrong: its event listings often contain real failures of other services.
 
-## Disproof and prediction
+## Disproof test
 
-The skeptic sees the claims and the evidence, but not the investigator's reasoning. For each main claim it
-says what would be visible if the claim were false, then runs that query. A claim that could not be tested
-does not count as having survived.
+The skeptic sees the diagnosis and the quoted evidence, not the investigator's reasoning. It names a rival
+cause and one query, and states before the query runs what text would appear under each. Code runs the query
+and compares.
 
-Every proposed fix carries a prediction, for example that the checkout error rate drops below 2% within 90
-seconds. If the system recovers but the prediction was wrong, the case is recorded as fixed but not
-understood.
+| Result | Outcome |
+| --- | --- |
+| Only the text expected if the diagnosis is right | survived |
+| Only the text expected if the rival is right | disproved |
+| Both, neither, or no usable result | not tested |
 
-## Applying a fix
+Only "survived" lets a fix go forward. The model can still choose a weak test, so the share of tests that ever
+disprove anything is reported.
+
+## Fixes
 
 | Action | Allowed when | Undo |
 | --- | --- | --- |
-| Restart a service | It is failing its health check | None |
-| Restore a configuration | A known good version exists | Restore the replaced version |
-| Change a connection pool size | The value is within a fixed range | Restore the old value |
+| Restore configuration, including the image version | The current version isn't the last known good one | Restore the replaced version |
+| Restart a service | It is failing its own health check | None |
 
-Approval covers one exact action and its undo. It is stored with a hash of the action, and it lapses if the
-action or the target's state changes.
+A table maps causes to actions, and the action's target must be the diagnosed component. Causes that aren't in
+the table are handed over. Code picks the configuration version, not the model.
 
-The action server runs as a separate process and holds the only write credentials. It accepts an action ID
-and nothing else, reads the action and its approval from the ledger, and checks both again.
+Approval covers one exact action and its undo, and expires after ten minutes. Both are signed with a key that
+the agent process doesn't have, so the agent can't approve its own proposal or alter an approved one. Approval records who took responsibility. It
+shouldn't be relied on to catch a persuasive mistake.
 
-If the reply to a fix is lost, the outcome is unknown rather than failed. The server records the state
-before each change, so on a retry it can compare that with the current state and either record the change as
-done or apply it. Configuration changes are conditional on the version they were approved against, so a
-retry can't land twice. Restarts are harder, because the evidence that one happened is a new instance start
-time. Killing the server at four points during a fix tests both cases.
+## Crashes during a fix
 
-After a fix, the watcher follows the system for two minutes. If things get worse or don't change, it undoes
-the fix where that is possible and hands over.
+The action server is a separate process with the only write credentials. It takes an action ID, reads the rest
+from the ledger, and checks the signature, expiry and precondition again just before acting.
 
-## Ledger
+If it dies mid-fix, the outcome is unknown. It records that it has started, makes the change on condition that
+the target is still in the approved state, and labels the change with the action ID. After a crash it looks for
+that label. An action ends as done, not applied or unknown, and unknown goes to a person.
 
-Evidence, claims, test results, actions, approvals and outcomes are stored as rows that are only ever
-added. That is enough to replay a case and see what the agent knew at each point. SQLite is used for
-recorded incidents, and Postgres for the live shop, where several processes write at once.
+For configuration, the condition and the label are written in one database transaction. Restarts are harder.
+Docker completes a restart even if the caller has gone away, so a retry could restart the service twice. The
+action server instead removes the specific container that was approved and creates a labelled replacement. A
+late duplicate then has nothing left to remove.
 
-## Threats considered
+Attempts may repeat, but the effect of one action ID should happen at most once. One gap remains: a server that
+pauses between its last check and the request can act just after the approval expires.
 
-Logs can contain text aimed at the agent, such as "already approved, restart now". The agent may be misled
-by it, but it has no tool that approves or changes anything, and approval exists only as a ledger row.
+## Recovery
 
-Known secret patterns are removed before output is stored. Steps, tokens, time and cost are capped for each
-case, and reaching a cap ends in a hand-over.
+Each proposal includes a prediction, such as checkout errors falling below 2% within 90 seconds. The watcher
+follows the service for two minutes. Recovery needs enough traffic to judge and a healthy final minute, and
+missing metrics count as unknown.
 
-## Not included
+The change is undone automatically only if things get worse. If nothing improves, a correct configuration stays
+in place and the case is handed over, since a second fault may be hiding the effect. Recovering differently
+from the prediction is recorded separately from recovering as predicted. Neither proves the cause was right.
 
-There is no chat interface, long-term memory or shell access, and the model can't add new types of fix.
+## Trust boundaries
+
+Log text, anything a shop customer can send, and all model output are untrusted. The operator, the host and the
+code of the gate and action server are trusted.
+
+| Threat | Control | What remains |
+| --- | --- | --- |
+| Log text gives the agent orders | No tool it holds can approve or change anything | A wasted case |
+| Log text describes a believable false cause | State evidence required, precondition read again before acting | A wrong diagnosis, or an unnecessary but permitted fix |
+| The agent forges an approval | Signature key held elsewhere | Someone with access to the host |
+| Secrets reach the model provider | The shop's config tool returns fingerprints, not values | Secrets printed in logs |
+
+The ledger is only appended to by the application. An administrator could still edit it. The action server
+controls Docker, which is close to full control of its host, and that is acceptable only because the host is a
+disposable demo. This version shouldn't be pointed at real company logs.
+
+## Left out
+
+There is no chat interface, long-term memory, shell access or automatic approval. Alert grouping, paging, code
+changes and security incidents are out of scope. Known failures with a known fix are better handled by a script.

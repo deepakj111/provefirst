@@ -1,41 +1,54 @@
 # ProveFirst
 
-ProveFirst is an on-call agent that has to prove the cause of an incident before it can fix anything.
+ProveFirst is an on-call agent that can't change anything until code has checked the evidence for its
+diagnosis.
 
-Given an alert, it queries logs, metrics and configuration through read-only tools and writes down what it
-thinks is wrong. Each claim must quote the tool output it relies on, and code checks that the quote is
-really there. A second agent then tries to disprove the claim. If the claim holds, ProveFirst proposes one
-fix from a short list, predicts how the system should recover, and waits for a person to approve it.
+Language models are good at naming a plausible cause for an incident and less good at confirming it. In the
+[Cloud-OpsBench results](https://arxiv.org/abs/2603.00468), GPT-5 gave the right cause without collecting the
+evidence to confirm it in 29.4% of cases on one system. That is tolerable in a suggestion. It is a problem if
+the same agent can also restart a service or roll back its configuration.
 
-If it can't prove a cause, it hands the case over with the evidence it collected.
+This project asks one question: if an agent has to back its diagnosis with evidence that code can check, does
+it decline when it is wrong more often than when it is right?
+
+It is meant for an engineer paged for a service they didn't write. The limits apply to the agent only. A
+person can roll back or restart at any time, and during a serious outage
+[should do that before looking for a cause](https://sre.google/sre-book/effective-troubleshooting/).
+
+## How it will work
+
+1. An agent investigates through read-only tools. Every result is stored with an ID.
+2. Its diagnosis names a component and a cause, and quotes stored results. Code checks the quotes.
+3. A separate model call, which doesn't see the agent's reasoning, writes a test that could show the diagnosis
+   is wrong. Code runs the test and compares the result.
+4. If both pass and the cause has a listed fix, the agent may propose it. A person approves it.
+5. If anything is missing, the case goes to a person with what was confirmed, what was ruled out, and the best
+   guess marked as unconfirmed.
+
+It is written in Python, uses Gemini 3.5 Flash-Lite, and talks to its tools over MCP.
 
 ## Status
 
-Early. The design and the evaluation protocol are written, and the code is being built in this order:
+The design and evaluation protocol are written. The agent isn't.
 
-1. Run the benchmark's own agent to get a baseline
-2. Evidence gateway and a single investigating agent
-3. Proof check, second agent and the final benchmark run
-4. A small live shop with approved fixes, undo and crash tests
+One measurement exists. Before building an agent I checked how far fixed rules get on the benchmark: a
+[100-line script](evals/rules.py) with no model diagnoses [175 of 204 cases](results/rules.txt) correctly. A
+high score on this benchmark is therefore weak evidence of a good agent, and the evaluation is built around a
+different measure. [Evaluation](docs/evaluation.md) explains it.
 
-There are no results yet. They will be added here as they are measured.
-
-## Testing
-
-Diagnosis is tested on 100 held-out incidents from
-[Cloud-OpsBench](https://github.com/LLM4Ops/Cloud-OpsBench), against that project's baseline agent running
-on the same model. Fixing is tested on a small shop application with injected failures, because a recorded
-incident can't be repaired. None of the data comes from a real company or real customers.
+Next, in order: the benchmark's own agent as a baseline, the evidence gateway and investigator, one fix that
+survives a crash, the disproof test and final benchmark run, then the live comparison.
 
 ## Documentation
 
-- [Architecture](docs/architecture.md): components, the proof check, and how a fix survives a crash
-- [Evaluation](docs/evaluation.md): cases, metrics and scoring rules, fixed before the agent was written
-- [Decisions](docs/decisions.md): choices made and the options turned down
+- [Architecture](docs/architecture.md)
+- [Evaluation](docs/evaluation.md)
+- [Decisions](docs/decisions.md), including related work and options turned down
 
 ## Credits
 
-The recorded incidents, their tool server, the baseline agent and the diagnosis scorer come from
-Cloud-OpsBench (MIT licence).
+Recorded incidents, their tool server, the baseline agent and the diagnosis scorer come from
+[Cloud-OpsBench](https://github.com/LLM4Ops/Cloud-OpsBench) (Wang et al., MIT licence). The incidents were
+recorded on [TrainTicket](https://github.com/FudanSELab/train-ticket) (Apache 2.0).
 
 ProveFirst is released under the [MIT licence](LICENSE).
