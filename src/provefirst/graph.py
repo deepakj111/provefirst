@@ -111,12 +111,15 @@ def build(
     async def act(progress: Progress) -> dict:
         calls, outcome, replies = progress["calls"], None, []
         for request in progress["messages"][-1]["tool_calls"]:
-            reply = "Not run."
-            if calls < MAX_CALLS and not outcome:
+            reply = "Not run. The last call is kept for your diagnosis."
+            submitting = request["function"]["name"] == SUBMIT
+            if not outcome and calls < (MAX_CALLS if submitting else MAX_CALLS - 1):
                 calls += 1
                 reply, outcome = await run(request, calls)
                 reply += f"\n\nCalls left: {MAX_CALLS - calls}"
             replies.append({"role": "tool", "tool_call_id": request["id"], "content": reply})
+        # Told to submit and called something else. That uses up the last call.
+        calls = max(calls, progress["calls"] + 1)
         if calls >= MAX_CALLS and not outcome:
             outcome = ("handed_over", "limit reached")
         return {"messages": replies, "calls": calls - progress["calls"], "outcome": outcome}

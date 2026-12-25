@@ -62,7 +62,7 @@ class Model:
         self.choices = []
 
     def call(self, messages, tools, tool_choice):
-        turn = (len(messages) - 2) // 2
+        turn = sum(message["role"] != "tool" for message in messages[2:])
         with self.log.open("a") as log:
             log.write(f"{turn}\n")
         self.choices.append(tool_choice)
@@ -110,19 +110,21 @@ def test_missing_evidence_goes_to_a_person(tmp_path):
     assert (result, reason) == ("handed_over", "no state evidence")
 
 
-def test_the_last_call_must_be_a_diagnosis(tmp_path):
-    (result, reason, _), ledger, model = run(tmp_path, [LOGS])
-    assert (result, reason) == ("handed_over", "limit reached")
-    assert len(model.choices) == graph.MAX_CALLS
+def test_the_last_call_is_kept_for_a_diagnosis(tmp_path):
+    script = [message(LOGS, CONFIG), *[message(*[LOGS] * 4)] * 5, submit(None)]
+    (result, reason, _), ledger, model = run(tmp_path, script)
+    assert (result, reason) == ("handed_over", "no state evidence")
+    assert [call for call, _, _ in ledger.diagnoses("a")] == [graph.MAX_CALLS]
     assert model.choices[-2] == "required"
     assert model.choices[-1]["function"]["name"] == "submit_diagnosis"
-    assert len(ledger.all_evidence("a")) == 1
 
 
-def test_calls_in_one_reply_all_count_and_stop_at_the_limit(tmp_path):
-    (_, reason, _), _, model = run(tmp_path, [message(*[LOGS] * 15)])
-    assert reason == "limit reached"
-    assert len(model.choices) == 2
+@pytest.mark.parametrize("reply", [LOGS, {"role": "assistant", "content": "Let me think."}])
+def test_a_case_without_a_diagnosis_still_closes(tmp_path, reply):
+    (result, reason, note), _, model = run(tmp_path, [reply])
+    assert (result, reason) == ("handed_over", "limit reached")
+    assert len(model.choices) == graph.MAX_CALLS
+    assert "No diagnosis was reached." in note
 
 
 @pytest.mark.parametrize(
@@ -138,8 +140,7 @@ def test_calls_in_one_reply_all_count_and_stop_at_the_limit(tmp_path):
     ],
 )
 def test_a_bad_call_costs_one_call_and_nothing_else(tmp_path, bad):
-    # A reply without a call leaves one message instead of two, so both fit the script's turns.
-    (result, _, _), ledger, _ = run(tmp_path, [LOGS, CONFIG, bad, bad, submit()])
+    (result, _, _), ledger, _ = run(tmp_path, [LOGS, CONFIG, bad, submit()])
     assert result == "diagnosed"
     assert len(ledger.diagnoses("a")) == 1
 
