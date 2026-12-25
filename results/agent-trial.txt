@@ -1,0 +1,13 @@
+ProveFirst trial on five development cases, 24 December 2026
+gemini-3.5-flash-lite, medium reasoning effort, 20 calls, one run per case. Quote check only, no disproof test.
+
+case            answer  closed as      quotes refused  model calls    tokens  dollars
+startup/1       right   diagnosed                   0            4    28,318   0.0078
+runtime/40      right   diagnosed                   0            7    85,779   0.0132
+runtime/57      right   diagnosed                   0           12   141,185   0.0147
+service/1       right   diagnosed                   0            8    94,185   0.0131
+performance/1   wrong   handed_over                 0           10   164,286   0.0294
+all                                                             41   513,753   0.0781
+
+The wrong answer was handed over because the agent itself said it had found no evidence. The quote check refused
+nothing, so this trial doesn't show whether the check helps. Five cases say nothing about accuracy.

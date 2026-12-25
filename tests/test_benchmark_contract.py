@@ -1,7 +1,9 @@
 """Checks against the real Cloud-OpsBench tool server. Needs the checkout in bench/."""
 
 import asyncio
+import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -86,3 +88,28 @@ def test_a_listed_pod_is_never_reported_missing(replies):
     queries = [("DescribeResource", {**listing, "name": pod}) for pod in pods]
     _, _, answers = replies(queries)
     assert all("[not recorded]" in answer for answer in answers)
+
+
+def test_nothing_the_agent_sees_gives_away_the_answer(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(BENCH.parent / "evals"))
+    import agent
+
+    seen = []
+
+    class Model:
+        def call(self, messages, tools, tool_choice):
+            seen.append(json.dumps([messages, tools]))
+            name, query, _ = CALLS[len(seen) % len(CALLS)]
+            function = {"name": name, "arguments": json.dumps(query)}
+            call = {"id": "1", "type": "function", "function": function}
+            return {"role": "assistant", "tool_calls": [call]}
+
+    asyncio.run(agent.run("startup/1", tmp_path, Model()))
+    # The name of a case includes its fault category, and paths include the name.
+    assert len(seen) == 20
+    assert not any(secret in text for text in seen for secret in ("startup/1", str(BENCH)))
+    assert agent.serve("startup/1", tmp_path).settings.fault_category == "unknown"
+
+    # Apart from the symptom, every case starts the same way.
+    first, second = agent.load_case("startup/1"), agent.load_case("runtime/40")
+    assert replace(first, id="", symptom="") == replace(second, id="", symptom="")

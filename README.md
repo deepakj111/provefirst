@@ -15,7 +15,9 @@ It is meant for an engineer paged for a service they didn't write. The limits ap
 person can roll back or restart at any time, and during a serious outage
 [should do that before looking for a cause](https://sre.google/sre-book/effective-troubleshooting/).
 
-## How it will work
+## How it works
+
+Steps 1, 2 and 5 are built. Steps 3 and 4 aren't.
 
 1. An agent investigates through read-only tools. Every result is stored with an ID.
 2. Its diagnosis names a component and a cause, and quotes stored results. Code checks the quotes.
@@ -25,14 +27,17 @@ person can roll back or restart at any time, and during a serious outage
 5. If anything is missing, the case goes to a person with what was confirmed, what was ruled out, and the best
    guess marked as unconfirmed.
 
-It will be written in Python with LangGraph, use Gemini 3.5 Flash-Lite, and talk to its tools over MCP. The demo
-shop it repairs will report metrics through OpenTelemetry.
+It is written in Python with LangGraph, uses Gemini 3.5 Flash-Lite, and talks to its tools over MCP. The demo shop
+it will repair will report metrics through OpenTelemetry.
 
 ## Status
 
-The evidence gateway and ledger work against the benchmark's tool server. The development and final cases are
-[chosen](evals/split.json). The benchmark's own agent has been [tried](results/baseline-trial.txt) on five
-development cases. ProveFirst's agent isn't written.
+The agent investigates recorded incidents, has its quotes checked, and closes each case with a diagnosis or a
+hand-over note. A case that is killed part-way resumes without repeating finished work;
+[tests](tests/test_graph.py) kill it at seven points. It can't fix anything yet.
+
+It has been [tried](results/agent-trial.txt) on five [development cases](evals/split.json), and so has the
+[benchmark's own agent](results/baseline-trial.txt). That is enough to find problems, not to compare them.
 
 Two findings have already changed the evaluation. Before building an agent I checked how far fixed rules get on
 the benchmark: a [100-line script](evals/rules.py) with no model diagnoses
@@ -43,8 +48,23 @@ The trial showed that the benchmark's agent, as shipped, wasn't a fair opponent.
 as plain text, and 66 of 84 replies from this model were rejected for their format. With the same tools offered
 as function calls, none were.
 
-Next, in order: the investigator and quote check, one fix that survives a crash, the disproof test
-and final benchmark run, then the live comparison.
+Next, in order: a run on all 40 development cases, one fix that survives a crash, the disproof test and final
+benchmark run, then the live comparison.
+
+## Try it on a recorded incident
+
+You need [uv](https://docs.astral.sh/uv/) and a Google Cloud project with billing and the Vertex AI API enabled.
+This case cost about one cent.
+
+```bash
+git clone --filter=blob:none --no-checkout https://github.com/LLM4Ops/Cloud-OpsBench bench
+git -C bench sparse-checkout set --no-cone /agents/ /cloudopsbench_mcp/ /process-label/trainticket/ \
+  /benchmark/trainticket/startup/1/ /benchmark/trainticket/runtime/40/
+git -C bench checkout a38ef39616e1d1dfaa497948eb140ce5d58223cc
+gcloud auth application-default login
+uv run evals/agent.py startup/1 --max-cost 0.10
+cat runs/agent/run-1/startup/1/note.txt
+```
 
 ## Documentation
 
