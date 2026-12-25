@@ -2,10 +2,12 @@ from dataclasses import replace
 
 import pytest
 
+from provefirst import actions
 from provefirst.approval import decide, genuine
 from provefirst.ledger import Action, Ledger
 
 KEY = b"only the approver and the action server have this"
+NOWHERE = "postgresql://nobody@127.0.0.1:1/none"
 
 
 @pytest.fixture
@@ -28,6 +30,17 @@ def test_an_approval_covers_one_exact_action(ledger, change):
 def test_an_approval_cannot_be_edited(ledger, change):
     decide(ledger, KEY, "A-1", "approved", "test")
     assert not genuine(KEY, ledger.action("A-1"), replace(ledger.approval("A-1"), **change))
+
+
+def test_nothing_is_started_without_an_approval(ledger):
+    assert actions.apply(ledger, NOWHERE, KEY, "A-1")[0] == "not_approved"
+    assert actions.apply(ledger, NOWHERE, KEY, "A-2")[0] == "not_approved"
+    assert ledger.outcome("A-1", "begin") is None
+
+
+def test_a_rejected_action_is_refused_before_the_target_is_contacted(ledger):
+    decide(ledger, KEY, "A-1", "rejected", "test")
+    assert actions.apply(ledger, NOWHERE, KEY, "A-1") == ("refused", "rejected by a person")
 
 
 def test_a_case_has_one_action(ledger):

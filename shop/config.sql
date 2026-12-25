@@ -5,6 +5,8 @@ CREATE TABLE history (
     content JSONB NOT NULL,
     good BOOLEAN NOT NULL DEFAULT false,
     changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Set when ProveFirst made this revision, and unique, so one action can't make two.
+    action_id TEXT UNIQUE,
     PRIMARY KEY (service, revision)
 );
 -- The revision each service should be running. Changing it is what deploys it.
@@ -23,3 +25,9 @@ INSERT INTO current VALUES ('checkout', 1), ('payments', 1);
 
 CREATE ROLE reader LOGIN PASSWORD 'reader';
 GRANT SELECT ON history, current TO reader;
+
+-- The action server's login. It can add a revision and point a service at it, and can't call one good.
+CREATE ROLE fixer LOGIN PASSWORD 'fixer';
+GRANT SELECT ON history, current TO fixer;
+GRANT INSERT (service, revision, content, action_id) ON history TO fixer;
+GRANT UPDATE (revision) ON current TO fixer;

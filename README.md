@@ -17,7 +17,8 @@ person can roll back or restart at any time, and during a serious outage
 
 ## How it works
 
-Steps 1, 2 and 5 are built. Steps 3 and 4 aren't.
+Steps 1, 2 and 5 are built, and so is the approved fix in step 4. Step 3 and the link from a diagnosis to a
+proposal aren't.
 
 1. An agent investigates through read-only tools. Every result is stored with an ID.
 2. Its diagnosis names a component and a cause, and quotes stored results. Code checks the quotes.
@@ -35,7 +36,11 @@ it will repair reports metrics through OpenTelemetry.
 The agent investigates recorded incidents, has its quotes checked, and closes each case with a diagnosis or a
 hand-over note. A case that is killed part-way resumes without repeating finished work;
 [tests](tests/test_graph.py) kill it at seven points. The
-[demo shop](docs/architecture.md#demo-shop) runs and can be broken on purpose, but the agent can't fix it yet.
+[demo shop](docs/architecture.md#demo-shop) runs and can be broken on purpose.
+
+A separate action server can restore the shop's last good configuration once a person has approved it. In
+[tests](docs/evaluation.md#crash-tests) that kill it at six points during a fix, no retry applied the fix twice. The
+agent doesn't investigate the shop yet, so a test makes the proposal.
 
 On the 40 [development cases](evals/split.json):
 
@@ -63,8 +68,7 @@ The trial showed that the benchmark's agent, as shipped, wasn't a fair opponent.
 as plain text, and 66 of 84 replies from this model were rejected for their format. With the same tools offered
 as function calls, none were.
 
-Next, in order: one fix that survives a crash, the disproof test and final
-benchmark run, then the live comparison.
+Next, in order: restarting a service, the disproof test and final benchmark run, then the live comparison.
 
 ## Try it on a recorded incident
 

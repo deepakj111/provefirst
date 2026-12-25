@@ -186,13 +186,30 @@ script approves the fixes, so human judgement isn't tested.
 
 ## Crash tests
 
-The action server is killed at five points: before the start record, after it, while the change is in flight,
-after the change, and after the end record. Each is followed by one retry and by two at once, for both actions.
-Five more cases cover an approval that expires before the retry, someone else's change, a crash during undo,
-and the death of the watcher and of the agent.
+[These tests](../tests/test_actions.py) run the action server's apply step in a process of its own, kill that process
+with SIGKILL while it restores a configuration, and try again. The effect is counted in the shop's configuration
+database, not read from the ledger.
 
-The effect is counted at the target, not read from the ledger. A test fails if an action takes effect twice or
-the ledger's final record is wrong.
+| Killed | Changes after the crash | After one retry | After two retries at once |
+| --- | ---: | ---: | ---: |
+| Before the start record | 0 | 1 | 1 |
+| After the start record | 0 | 1 | 1 |
+| Before the change is committed | 0 | 1 | 1 |
+| While Postgres is committing it | not known yet | 1 | 1 |
+| After the change, before the end record | 1 | 1 | 1 |
+| After the end record | 1 | 1 | 1 |
+
+In the fourth row a trigger holds the commit for a second, so the retry arrives while the first attempt can still
+land. The retry waits for it.
+
+| Between the crash and the retry | Result |
+| --- | --- |
+| The approval expires, nothing had changed | Not applied |
+| The approval expires, the change had landed | Recorded as done, not repeated |
+| Someone else changes the configuration first | Not applied, their change stays |
+| Someone else changes it after the fix landed | Recorded as done, their change stays |
+
+Restarts, a crash during undo, and the death of the watcher aren't built or tested yet.
 
 ## Checks on each pull request
 

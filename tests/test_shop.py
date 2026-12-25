@@ -1,11 +1,18 @@
 """The demo shop breaks in the ways it is meant to, and recovers. Needs Docker."""
 
+import asyncio
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 import httpx
 import psycopg
 import pytest
+from mcp import Client
+
+from provefirst import actions
+from provefirst.ledger import Ledger
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "shop"))
 import shop
@@ -69,3 +76,47 @@ def test_services_cannot_change_their_own_configuration():
         pytest.raises(psycopg.errors.InsufficientPrivilege),
     ):
         db.execute("UPDATE current SET revision = 1")
+
+
+def test_an_approved_restore_repairs_the_shop(tmp_path):
+    """The whole path: a proposal, the approval command, and the action server over MCP."""
+    reader = shop.CONFIG_DB.replace("postgres:postgres", "reader:reader")
+    fixer = shop.CONFIG_DB.replace("postgres:postgres", "fixer:fixer")
+    path = tmp_path / "ledger.db"
+    shop.deploy("checkout", release="1.1")
+    shop.wait_until(lambda: not shop.healthy(), 30)
+    ledger = Ledger(path)
+    ledger.open_case("a", "orders fail", "test")
+    action = actions.propose_restore(ledger, reader, "a", "checkout")
+
+    async def call() -> tuple[dict, str]:
+        async with Client("http://127.0.0.1:18100/mcp") as client:
+            (tool,) = (await client.list_tools()).tools
+            result = await client.call_tool("apply", {"action_id": action.id})
+            return tool.input_schema["properties"], result.content[0].text
+
+    environment = os.environ | {"PROVEFIRST_APPROVAL_KEY": "test", "PROVEFIRST_CONFIG_DB": fixer}
+    module = [sys.executable, "-m"]
+    server = subprocess.Popen(
+        [*module, "provefirst.actions", path, "18100"], env=environment, stderr=subprocess.PIPE
+    )
+    try:
+        for line in server.stderr:
+            if b"running on" in line:
+                break
+        parameters, answer = asyncio.run(call())
+        assert list(parameters) == ["action_id"]
+        assert answer.startswith("not_approved")
+        assert not shop.healthy()
+
+        subprocess.run(
+            [*module, "provefirst.approval", path, action.id],
+            env=environment,
+            input=b"yes\n",
+            check=True,
+        )
+        assert asyncio.run(call())[1].startswith("done")
+        shop.wait_until(shop.healthy, 30)
+    finally:
+        server.kill()
+        server.wait()

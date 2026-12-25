@@ -124,12 +124,13 @@ from the ledger, and checks the signature, expiry and precondition again just be
 
 If it dies mid-fix, the outcome is unknown. It records that it has started, makes the change on condition that
 the target is still in the approved state, and labels the change with the action ID. After a crash it looks for
-that label. An action ends as done, not applied or unknown, and unknown goes to a person.
+that label. An action ends as done, not applied or refused. If the target can't be reached the answer is unknown,
+no end is recorded, and the action can be tried again.
 
 For configuration, the condition and the label are written in one database transaction. Restarts are harder.
 Docker completes a restart even if the caller has gone away, so a retry could restart the service twice. The
 action server instead removes the specific container that was approved and creates a labelled replacement. A
-late duplicate then has nothing left to remove.
+late duplicate then has nothing left to remove. This isn't built yet.
 
 Attempts may repeat, but the effect of one action ID should happen at most once. One gap remains: a server that
 pauses between its last check and the request can act just after the approval expires.
@@ -168,7 +169,7 @@ code of the gate and action server are trusted.
 | --- | --- | --- |
 | Log text gives the agent orders | No tool it holds can approve or change anything | A wasted case |
 | Log text describes a believable false cause | State evidence required, precondition read again before acting | A wrong diagnosis, or an unnecessary but permitted fix |
-| The agent forges an approval | Signature key held elsewhere | Someone with access to the host |
+| The agent forges an approval | Signature key held elsewhere, checked on every attempt | Someone with access to the host. A forged row can block a fix, not cause one |
 | Secrets reach the model provider | The shop's config tool returns fingerprints, not values | Secrets printed in logs |
 
 The ledger is only appended to by the application. An administrator could still edit it. The action server

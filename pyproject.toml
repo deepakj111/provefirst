@@ -12,6 +12,7 @@ dependencies = [
     "mcp>=2.2,<3",
     "openai>=3.76,<4",
     "opentelemetry-sdk>=1.40,<2",
+    "psycopg[binary]>=3.2,<4",
 ]
 
 [dependency-groups]

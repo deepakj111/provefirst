@@ -1154,6 +1154,7 @@ dependencies = [
     { name = "mcp" },
     { name = "openai" },
     { name = "opentelemetry-sdk" },
+    { name = "psycopg", extra = ["binary"] },
 ]
 
 [package.dev-dependencies]
@@ -1184,6 +1185,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.2,<3" },
     { name = "openai", specifier = ">=3.76,<4" },
     { name = "opentelemetry-sdk", specifier = ">=1.40,<2" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
 ]
 
 [package.metadata.requires-dev]
