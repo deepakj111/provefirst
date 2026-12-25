@@ -1,0 +1,38 @@
+40 development cases, one run each. Intervals are 95%, from a bootstrap over cases.
+
+Rules script
+  best guess right          39
+  answered                  39 right, 1 wrong
+  handed over               0 right, 0 wrong
+  right minus L x wrong     39 (L=0), 38 (L=1), 36 (L=3)
+
+Baseline
+  best guess right          27
+  answered                  27 right, 13 wrong
+  handed over               0 right, 0 wrong
+  right minus L x wrong     27 (L=0), 14 (L=1), -12 (L=3)
+
+ProveFirst, quotes taken on trust
+  best guess right          28
+  answered                  27 right, 1 wrong
+  handed over               1 right, 11 wrong
+  right minus L x wrong     27 (L=0), 26 (L=1), 24 (L=3)
+  gate separation           0.88 (0.68 to 1.00)
+
+ProveFirst, after the quote check
+  best guess right          28
+  answered                  25 right, 1 wrong
+  handed over               3 right, 11 wrong
+  right minus L x wrong     25 (L=0), 24 (L=1), 22 (L=3)
+  gate separation           0.81 (0.58 to 0.97)
+
+By fault: right best guesses, and answers given, for each system in the order above
+gateway_misrouted                8  8     3  8     4  3     4  2   of 8
+missing_secret_binding           8  8     8  8     8  8     8  8   of 8
+mysql_invalid_credentials        8  8     8  8     8  8     8  7   of 8
+mysql_invalid_port               8  8     8  8     8  8     8  8   of 8
+pod_network_delay                7  8     0  8     0  1     0  1   of 8
+
+First submissions refused by the quote check: 5, of which 5 right
+Dollars, Baseline: 2.29
+Dollars, ProveFirst, after the quote check: 0.79

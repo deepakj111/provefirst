@@ -36,8 +36,17 @@ The agent investigates recorded incidents, has its quotes checked, and closes ea
 hand-over note. A case that is killed part-way resumes without repeating finished work;
 [tests](tests/test_graph.py) kill it at seven points. It can't fix anything yet.
 
-It has been [tried](results/agent-trial.txt) on five [development cases](evals/split.json), and so has the
-[benchmark's own agent](results/baseline-trial.txt). That is enough to find problems, not to compare them.
+On the 40 [development cases](evals/split.json), one run each:
+
+| | Answered right | Answered wrong | Handed over, best guess right | Handed over, best guess wrong |
+| --- | ---: | ---: | ---: | ---: |
+| [Benchmark's own agent](evals/baseline.py) | 27 | 13 | 0 | 0 |
+| ProveFirst | 25 | 1 | 3 | 11 |
+
+So it mostly declines when it is wrong. But the quote check didn't cause that. The agent has to leave a quote out
+when it finds no evidence, and that is what caught the wrong answers. The check itself refused two right answers
+and no wrong ones. [The results](docs/evaluation.md#development-results) go through this. The final cases haven't
+been run.
 
 Two findings have already changed the evaluation. Before building an agent I checked how far fixed rules get on
 the benchmark: a [100-line script](evals/rules.py) with no model diagnoses
@@ -48,7 +57,7 @@ The trial showed that the benchmark's agent, as shipped, wasn't a fair opponent.
 as plain text, and 66 of 84 replies from this model were rejected for their format. With the same tools offered
 as function calls, none were.
 
-Next, in order: a run on all 40 development cases, one fix that survives a crash, the disproof test and final
+Next, in order: a better quote check, one fix that survives a crash, the disproof test and final
 benchmark run, then the live comparison.
 
 ## Try it on a recorded incident

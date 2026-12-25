@@ -109,6 +109,37 @@ I label 20 of them again a week later and report how often I agree with myself.
 
 The judge has no part in the gate and doesn't affect any other result.
 
+## Development results
+
+Both agents ran once on each of the 40 development cases on 24 and 25 December 2026.
+[Full table](../results/development.txt), [script](../evals/compare.py). Neither prompt was changed after seeing
+these runs. They are for finding problems, and the final cases are still untouched.
+
+| | Right | Wrong | Handed over, right | Handed over, wrong | Gate separation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rules script | 39 | 1 | 0 | 0 | |
+| Baseline | 27 | 13 | 0 | 0 | |
+| ProveFirst, quotes taken on trust | 27 | 1 | 1 | 11 | 0.88 (0.68 to 1.00) |
+| ProveFirst, after the quote check | 25 | 1 | 3 | 11 | 0.81 (0.58 to 0.97) |
+
+The rules were written with all 204 cases in view, so their score isn't a fair prediction. It does show how easy
+these faults are to recognise.
+
+ProveFirst declined 11 of its 12 wrong answers, but the quote check had no part in that. The agent has to cite a
+direct reading of the component's state or say it has none, and in those 11 cases it said it had none.
+
+The quote check made the result slightly worse. It refused five first submissions, and all five diagnoses were
+right. Three were corrected and two ended as hand-overs. It stopped no wrong answer.
+
+- Three of the five refusals quoted a component's database secret, which has a different name from the component.
+  Two of those then passed with a weaker quote, the line that refers to the secret.
+- In all eight missing-secret cases, the accepted quote shows that a secret is referenced, not that it is missing.
+- All 12 wrong answers are network delay, which doesn't show in any configuration, or gateway routing. In the four
+  gateway cases it got wrong, the agent never read the gateway's configuration.
+
+These runs don't show whether the evidence rules matter, or whether any agent allowed to say "I have no evidence"
+would do as well. The baseline has no way to decline.
+
 ## Live fixes
 
 A small shop with failures injected on purpose, because a recorded incident can't be repaired.
