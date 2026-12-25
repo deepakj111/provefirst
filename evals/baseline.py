@@ -1,9 +1,3 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = [
-#     "google-auth[requests]==2.63.7", "openai==3.76.1", "pydantic>=2.12,<3", "pyyaml>=6",
-# ]
-# ///
 """Run the benchmark's own agent on development cases, with two repairs.
 
 Its client drops thinking tokens from the usage and turns an API failure into a used-up step. This
@@ -25,9 +19,9 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-import google.auth
 import openai
-from google.auth.transport.requests import Request
+
+from provefirst.model import MODEL, SETTINGS, connect, cost_of
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCH = ROOT / "bench"
@@ -45,45 +39,16 @@ from tools.cloudops import (
     render_tools_description,
 )
 
-BASE_URL = (
-    "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi"
-)
-MODEL = "google/gemini-3.5-flash-lite"
-SETTINGS = {"reasoning_effort": "medium", "max_tokens": 8192}
 MAX_STEPS = 20
-# Dollars per million tokens, read on 24 December 2026.
-INPUT, CACHED_INPUT, OUTPUT = 0.30, 0.03, 2.50
-
-
-def cost_of(usage: dict) -> float:
-    prompt = usage["prompt_tokens"]
-    cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-    # Everything that isn't input is billed as output, including thinking tokens.
-    output = usage["total_tokens"] - prompt
-    return ((prompt - cached) * INPUT + cached * CACHED_INPUT + output * OUTPUT) / 1e6
 
 
 class Model(ModelRunner):
     """The benchmark's client, with usage recorded to a file and a limit on spending."""
 
     def __init__(self, max_cost: float, log: Path):
-        self.credentials, project = google.auth.default(
-            scopes=["https://www.googleapis.com/auth/cloud-platform"]
-        )
-        self.client = openai.OpenAI(
-            base_url=BASE_URL.format(project=project),
-            api_key=self.token,
-            timeout=900,
-            max_retries=8,
-        )
+        self.client = connect()
         self.max_cost, self.log = max_cost, log
         self.spent = 0.0
-
-    def token(self) -> str:
-        # Tokens last an hour, which is shorter than a full run.
-        if not self.credentials.valid:
-            self.credentials.refresh(Request())
-        return self.credentials.token
 
     def start(self, case: str, tools: list[dict] | None) -> None:
         self.case, self.calls, self.stopped = case, [], None
