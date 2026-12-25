@@ -31,8 +31,23 @@ CREATE TABLE IF NOT EXISTS closed (
     case_id TEXT PRIMARY KEY REFERENCES cases (id),
     result TEXT NOT NULL, reason TEXT NOT NULL, note TEXT NOT NULL, closed_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS actions (
+    id TEXT PRIMARY KEY, case_id TEXT NOT NULL UNIQUE REFERENCES cases (id),
+    kind TEXT NOT NULL, target TEXT NOT NULL,
+    current INTEGER NOT NULL, replacement INTEGER NOT NULL, proposed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS approvals (
+    action_id TEXT PRIMARY KEY REFERENCES actions (id),
+    decision TEXT NOT NULL, who TEXT NOT NULL, expires_at TEXT NOT NULL,
+    signature TEXT NOT NULL, decided_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outcomes (
+    action_id TEXT NOT NULL REFERENCES actions (id), phase TEXT NOT NULL,
+    result TEXT NOT NULL, detail TEXT NOT NULL, at TEXT NOT NULL,
+    PRIMARY KEY (action_id, phase)
+);
 """
-TABLES = ("cases", "evidence", "shown", "diagnoses", "closed")
+TABLES = ("cases", "evidence", "shown", "diagnoses", "closed", "actions", "approvals", "outcomes")
 
 
 class Status(StrEnum):
@@ -50,6 +65,26 @@ class Evidence:
     status: Status
     kind: str
     output: str
+
+
+@dataclass(frozen=True)
+class Action:
+    """One exact change: replace the current revision of the target with an earlier one."""
+
+    id: str
+    case_id: str
+    kind: str
+    target: str
+    current: int
+    replacement: int
+
+
+@dataclass(frozen=True)
+class Approval:
+    decision: str
+    who: str
+    expires_at: str
+    signature: str
 
 
 def _now() -> str:
@@ -150,3 +185,59 @@ class Ledger:
         return self.db.execute(
             "SELECT result, reason, note FROM closed WHERE case_id = ?", (case_id,)
         ).fetchone()
+
+    def add_action(self, action: Action) -> Action:
+        """Record a proposal. A case has one, so a second is ignored and the first returned."""
+        self.db.execute(
+            "INSERT OR IGNORE INTO actions VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (*vars(action).values(), _now()),
+        )
+        return self._action("case_id", action.case_id)
+
+    def action(self, action_id: str) -> Action | None:
+        return self._action("id", action_id)
+
+    def _action(self, column: str, value: str) -> Action | None:
+        row = self.db.execute(
+            "SELECT id, case_id, kind, target, current, replacement FROM actions "
+            f"WHERE {column} = ?",
+            (value,),
+        ).fetchone()
+        return row and Action(*row)
+
+    def add_approval(
+        self, action_id: str, decision: str, who: str, expires_at: str, signature: str
+    ) -> None:
+        self.db.execute(
+            "INSERT INTO approvals VALUES (?, ?, ?, ?, ?, ?)",
+            (action_id, decision, who, expires_at, signature, _now()),
+        )
+
+    def approval(self, action_id: str) -> Approval | None:
+        row = self.db.execute(
+            "SELECT decision, who, expires_at, signature FROM approvals WHERE action_id = ?",
+            (action_id,),
+        ).fetchone()
+        return row and Approval(*row)
+
+    def add_outcome(self, action_id: str, phase: str, result: str, detail: str) -> tuple[str, str]:
+        """Record how a phase went. The first record stands and is returned."""
+        self.db.execute(
+            "INSERT OR IGNORE INTO outcomes VALUES (?, ?, ?, ?, ?)",
+            (action_id, phase, result, detail, _now()),
+        )
+        return self.outcome(action_id, phase)
+
+    def outcome(self, action_id: str, phase: str) -> tuple[str, str] | None:
+        return self.db.execute(
+            "SELECT result, detail FROM outcomes WHERE action_id = ? AND phase = ?",
+            (action_id, phase),
+        ).fetchone()
+
+    def unfinished(self) -> list[str]:
+        """Actions that were started and have no recorded end."""
+        rows = self.db.execute(
+            "SELECT action_id FROM outcomes GROUP BY action_id "
+            "HAVING count(*) = 1 AND min(phase) = 'begin'"
+        )
+        return [action_id for (action_id,) in rows]
