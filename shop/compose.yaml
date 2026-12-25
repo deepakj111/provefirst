@@ -1,0 +1,65 @@
+# A small shop to break and repair. Nothing is kept: every start is a clean one.
+name: provefirst-shop
+
+x-service: &service
+  image: provefirst-shop
+  init: true
+  environment:
+    CONFIG_DB: postgresql://reader:reader@config-db/config
+    OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
+  depends_on:
+    config-db: { condition: service_healthy }
+    shop-db: { condition: service_healthy }
+    prometheus: { condition: service_started }
+  healthcheck:
+    test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:9000/health', timeout=2).raise_for_status()"]
+    interval: 3s
+    timeout: 3s
+    retries: 3
+    start_period: 15s
+    start_interval: 500ms
+
+x-postgres: &postgres
+  image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+  tmpfs: /var/lib/postgresql/data
+  healthcheck:
+    test: ["CMD", "pg_isready", "-h", "localhost", "-U", "postgres"]
+    interval: 1s
+    retries: 30
+
+services:
+  checkout:
+    <<: *service
+    build: { context: .., dockerfile: shop/Dockerfile }
+    command: python services/checkout.py
+  payments:
+    <<: *service
+    command: python services/payments.py
+
+  # The outside payment company. Not part of the shop, so it has no configuration or metrics.
+  provider:
+    image: provefirst-shop
+    init: true
+    command: python services/provider.py
+    ports: ["127.0.0.1:18002:8000"]
+  customers:
+    image: provefirst-shop
+    init: true
+    command: python services/customers.py
+
+  shop-db:
+    <<: *postgres
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: shop }
+    volumes: ["./shop.sql:/docker-entrypoint-initdb.d/shop.sql:ro"]
+  config-db:
+    <<: *postgres
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: config }
+    volumes: ["./config.sql:/docker-entrypoint-initdb.d/config.sql:ro"]
+    ports: ["127.0.0.1:15432:5432"]
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+    ports: ["127.0.0.1:19090:9090"]
