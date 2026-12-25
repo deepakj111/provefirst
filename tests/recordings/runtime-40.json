@@ -1,0 +1,117 @@
+{
+ "08fccb60f1eed55a": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_7527769213697545807",
+    "type": "function",
+    "function": {
+     "arguments": "{}",
+     "name": "GetAlerts"
+    }
+   },
+   {
+    "id": "call_7527769213697547518",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"resource_type\":\"pods\"}",
+     "name": "GetResources"
+    }
+   }
+  ]
+ },
+ "e58c40c74e3e2341": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_17078198008281852949",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-inside-payment-service\"}",
+     "name": "GetRecentLogs"
+    }
+   },
+   {
+    "id": "call_17078198008281852878",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-inside-payment-service\"}",
+     "name": "GetErrorLogs"
+    }
+   },
+   {
+    "id": "call_17078198008281852807",
+    "type": "function",
+    "function": {
+     "arguments": "{\"name\":\"ts-inside-payment-service-5d5bd5c84d-cp9g6\",\"namespace\":\"train-ticket\",\"resource_type\":\"pod\"}",
+     "name": "DescribeResource"
+    }
+   }
+  ]
+ },
+ "df9ec95e372e3a27": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_6006849972256627160",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"output_yaml\":true,\"resource_type\":\"secrets\"}",
+     "name": "GetResources"
+    }
+   }
+  ]
+ },
+ "d3cc5caecc676c6d": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_5942189434683461887",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"resource_type\":\"secrets\"}",
+     "name": "GetResources"
+    }
+   }
+  ]
+ },
+ "4c0f8b2cdda3cdc9": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_14211020566738913892",
+    "type": "function",
+    "function": {
+     "arguments": "{\"app_name\":\"ts-inside-payment-service\"}",
+     "name": "GetAppYAML"
+    }
+   }
+  ]
+ },
+ "fbbc1a29b282d0b1": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_3943440879242561885",
+    "type": "function",
+    "function": {
+     "arguments": "{\"name\":\"ts-inside-payment-mysql\",\"namespace\":\"train-ticket\",\"resource_type\":\"secret\"}",
+     "name": "DescribeResource"
+    }
+   }
+  ]
+ },
+ "14d8b820471b7aa4": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_14021294487136082947",
+    "type": "function",
+    "function": {
+     "arguments": "{\"cause\":\"mysql_invalid_credentials\",\"component\":\"app/ts-inside-payment-service\",\"state\":{\"evidence_id\":\"E8\",\"quote\":\"  INSIDE_PAYMENT_MYSQL_PASSWORD: Kjyuwbcna875\"},\"symptom\":{\"evidence_id\":\"E1\",\"quote\":\"{'request_method': 'POST', 'business_action': 'Process payment', 'entry_service': 'ts-inside-payment-service', 'url': '/api/v1/inside_pay_service/inside_payment', 'occurrences': 8, 'raw_error': \\\"HTTPError('503 Server Error')\\\"}\"}}",
+     "name": "submit_diagnosis"
+    }
+   }
+  ]
+ }
+}

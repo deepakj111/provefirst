@@ -1,0 +1,62 @@
+{
+ "0068881d3da97136": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_17464504336991642897",
+    "type": "function",
+    "function": {
+     "arguments": "{}",
+     "name": "GetAlerts"
+    }
+   },
+   {
+    "id": "call_17464504336991644430",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"resource_type\":\"pods\"}",
+     "name": "GetResources"
+    }
+   }
+  ]
+ },
+ "c7a54312bd09000f": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_14011705387710714527",
+    "type": "function",
+    "function": {
+     "arguments": "{\"name\":\"ts-assurance-service-f84b798d-h2tkp\",\"namespace\":\"train-ticket\",\"resource_type\":\"pod\"}",
+     "name": "DescribeResource"
+    }
+   }
+  ]
+ },
+ "76f58735271c16c5": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_161220735114652401",
+    "type": "function",
+    "function": {
+     "arguments": "{\"app_name\":\"ts-assurance-service\"}",
+     "name": "GetAppYAML"
+    }
+   }
+  ]
+ },
+ "406530747aa9bb6e": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_2215797507434024364",
+    "type": "function",
+    "function": {
+     "arguments": "{\"cause\":\"missing_secret_binding\",\"component\":\"app/ts-assurance-service\",\"state\":{\"evidence_id\":\"E4\",\"quote\":\"            name: ts-assurance-mysql\"},\"symptom\":{\"evidence_id\":\"E3\",\"quote\":\"Error: secret \\\"ts-assurance-mysql\\\" not found\"}}",
+     "name": "submit_diagnosis"
+    }
+   }
+  ]
+ }
+}

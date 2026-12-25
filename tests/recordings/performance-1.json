@@ -1,0 +1,212 @@
+{
+ "0d102031143d6c95": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_12432785314388714003",
+    "type": "function",
+    "function": {
+     "arguments": "{}",
+     "name": "GetAlerts"
+    }
+   },
+   {
+    "id": "call_12432785314388717294",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"resource_type\":\"pods\"}",
+     "name": "GetResources"
+    }
+   }
+  ]
+ },
+ "af557cf89df26c82": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_16055068640701021153",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-preserve-service\"}",
+     "name": "GetErrorLogs"
+    }
+   },
+   {
+    "id": "call_16055068640701020278",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-basic-service\"}",
+     "name": "GetErrorLogs"
+    }
+   }
+  ]
+ },
+ "1c86022e949bebb7": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_2658050130196019020",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-preserve-service\"}",
+     "name": "GetRecentLogs"
+    }
+   },
+   {
+    "id": "call_2658050130196020579",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-basic-service\"}",
+     "name": "GetRecentLogs"
+    }
+   }
+  ]
+ },
+ "79f9bb1f43176e32": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_9659727580328503975",
+    "type": "function",
+    "function": {
+     "arguments": "{\"app_name\":\"ts-preserve-service\"}",
+     "name": "GetAppYAML"
+    }
+   },
+   {
+    "id": "call_9659727580328504722",
+    "type": "function",
+    "function": {
+     "arguments": "{\"app_name\":\"ts-basic-service\"}",
+     "name": "GetAppYAML"
+    }
+   }
+  ]
+ },
+ "d7b756aa235f177d": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_8931897233842960550",
+    "type": "function",
+    "function": {
+     "arguments": "{\"service_name\":\"ts-preserve-service\"}",
+     "name": "GetServiceDependencies"
+    }
+   },
+   {
+    "id": "call_8931897233842960317",
+    "type": "function",
+    "function": {
+     "arguments": "{\"service_name\":\"ts-basic-service\"}",
+     "name": "GetServiceDependencies"
+    }
+   }
+  ]
+ },
+ "3aaac2b75385028f": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_9554692866983387467",
+    "type": "function",
+    "function": {
+     "arguments": "{\"evidence_id\":\"E5\",\"offset\":0}",
+     "name": "read_evidence"
+    }
+   }
+  ]
+ },
+ "7c118d193506ead4": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_733685150419352592",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-travel-service\"}",
+     "name": "GetErrorLogs"
+    }
+   },
+   {
+    "id": "call_733685150419351427",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-seat-service\"}",
+     "name": "GetErrorLogs"
+    }
+   },
+   {
+    "id": "call_733685150419350262",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-order-service\"}",
+     "name": "GetErrorLogs"
+    }
+   },
+   {
+    "id": "call_733685150419353193",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-train-service\"}",
+     "name": "GetErrorLogs"
+    }
+   }
+  ]
+ },
+ "e89f76689b849a67": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_6020529788219815675",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-travel-service\"}",
+     "name": "GetRecentLogs"
+    }
+   },
+   {
+    "id": "call_6020529788219814182",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-train-service\"}",
+     "name": "GetRecentLogs"
+    }
+   }
+  ]
+ },
+ "4fa1d02c4602423e": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_16841589318890377187",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-consign-service\"}",
+     "name": "GetErrorLogs"
+    }
+   },
+   {
+    "id": "call_16841589318890374988",
+    "type": "function",
+    "function": {
+     "arguments": "{\"namespace\":\"train-ticket\",\"service_name\":\"ts-station-food-service\"}",
+     "name": "GetErrorLogs"
+    }
+   }
+  ]
+ },
+ "9dad78b292d315d7": {
+  "role": "assistant",
+  "tool_calls": [
+   {
+    "id": "call_181707718369443755",
+    "type": "function",
+    "function": {
+     "arguments": "{\"cause\":\"code_artificial_delay\",\"component\":\"app/ts-preserve-service\"}",
+     "name": "submit_diagnosis"
+    }
+   }
+  ]
+ }
+}
