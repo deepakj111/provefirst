@@ -4,7 +4,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from provefirst.ledger import Ledger, Status
+from provefirst.ledger import Evidence, Ledger, Status
 
 # Not counting the component's name. "replicas: 0" is short and still says something.
 SHORTEST_QUOTE = 8
@@ -50,6 +50,29 @@ def _seen(ledger: Ledger, case_id: str, evidence_id: str, output: str) -> list[s
     return [output[start:stop] for start, stop in joined]
 
 
+def _names(name: str, texts: list[str]) -> bool:
+    # A pod called ts-order-7c9f is about ts-order. worker-10 isn't about worker-1.
+    return any(re.search(rf"(?<![\w-]){re.escape(name)}(?!\w)", text) for text in texts)
+
+
+def _used_by(ledger: Ledger, case_id: str, evidence: Evidence, component: str) -> bool:
+    """Whether this is a secret or config map that the component's own configuration names.
+
+    The agent must have been shown the configuration that names it.
+    """
+    kind = str(evidence.arguments.get("resource_type", "")).lower()
+    name = evidence.arguments.get("name")
+    if not name or not kind.startswith(("secret", "configmap")):
+        return False
+    whole_name = re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])")
+    return any(
+        whole_name.search(part)
+        for other in ledger.all_evidence(case_id)
+        if other.kind == "state" and _names(component, [*map(str, other.arguments.values())])
+        for part in _seen(ledger, case_id, other.id, other.output)
+    )
+
+
 def _problem(ledger: Ledger, case_id: str, diagnosis: Diagnosis, role: str) -> str:
     citation: Citation = getattr(diagnosis, role)
     evidence = ledger.evidence(case_id, citation.evidence_id)
@@ -69,10 +92,8 @@ def _problem(ledger: Ledger, case_id: str, diagnosis: Diagnosis, role: str) -> s
         if evidence.kind != "state":
             return f"state: {evidence.id} is a {evidence.kind} result, not a reading of state"
         lines = [line for part in seen for line in part.splitlines() if quote in _plain(line)]
-        about = [*map(str, evidence.arguments.values()), *lines]
-        # A pod called ts-order-7c9f is about ts-order. worker-10 isn't about worker-1.
-        name = re.compile(rf"(?<![\w-]){re.escape(diagnosis.name)}(?!\w)")
-        if not any(name.search(text) for text in about):
+        about = _names(diagnosis.name, [*map(str, evidence.arguments.values()), *lines])
+        if not about and not _used_by(ledger, case_id, evidence, diagnosis.name):
             return f"state: {evidence.id} doesn't say that this is about {diagnosis.name}"
     return ""
 
