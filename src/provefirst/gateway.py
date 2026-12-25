@@ -52,6 +52,8 @@ class Gateway:
         evidence = self.ledger.evidence(self.case_id, evidence_id)
         if evidence is None or evidence.status is Status.NOT_RECORDED:
             return f"There is no readable evidence called {evidence_id}."
+        if offset > len(evidence.output):
+            return f"{evidence_id} has only {len(evidence.output)} characters."
         if find:
             match = evidence.output.lower().find(find.lower(), offset)
             if match < 0:

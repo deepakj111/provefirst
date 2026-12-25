@@ -57,10 +57,10 @@ A diagnosis is structured data:
 
 ```json
 {
-  "component": "ts-assurance-service",
+  "component": "app/ts-assurance-service",
   "cause": "missing_secret_binding",
-  "symptom": { "id": "E2", "quote": "CreateContainerConfigError" },
-  "state": { "id": "E4", "quote": "secret \"ts-assurance-mysql\" not found" }
+  "symptom": { "evidence_id": "E2", "quote": "CreateContainerConfigError" },
+  "state": { "evidence_id": "E4", "quote": "secret \"ts-assurance-mysql\" not found" }
 }
 ```
 
@@ -68,8 +68,12 @@ Both quotes must appear in stored output the agent was shown. One has to be a sy
 direct reading of the named component's state or configuration, because the common failure in
 [published traces](https://arxiv.org/abs/2603.00468) is stopping at a suggestive log line.
 
+The agent has 20 calls, and the last one has to be a diagnosis. If a quote is refused it is told why and can
+correct it once. If it found no evidence for one of the two, it says so and the case goes to a person.
+
 The check stops invented evidence. It can't tell whether a genuine quote supports the conclusion. The benchmark
-shows how that goes wrong: its event listings often contain real failures of other services.
+shows how that goes wrong: its event listings often contain real failures of other services. A pod's description
+also includes its recent events, and the check doesn't tell those apart from its state.
 
 ## Disproof test
 
