@@ -7,6 +7,9 @@ It also asks for tool calls written as plain text, which this model rarely gets 
 tools are offered as function calls, and each call is written out as the text the benchmark expects.
 --text-calls turns that repair off.
 
+--may-decline is a control. The agent can say it found no evidence, which counts as handing the case
+over. Nothing checks what it says. It shows how much of ProveFirst's result needs evidence rules.
+
 Uses the Google Cloud sign-in from `gcloud auth application-default login`.
 
 Usage: uv run evals/baseline.py startup/1 runtime/40 --max-cost 1
@@ -40,6 +43,12 @@ from tools.cloudops import (
 )
 
 MAX_STEPS = 20
+# Close to what ProveFirst's prompt says about leaving a quote out.
+DECLINE = (
+    "Always give your best guess. If you didn't find direct evidence of the cause, set evidence_found "
+    "to false and the case goes to a person along with your guess. That is better than an answer the "
+    "evidence doesn't support."
+)
 
 
 class Model(ModelRunner):
@@ -94,7 +103,7 @@ class Model(ModelRunner):
         }
 
 
-def function_tools(registry: dict) -> list[dict]:
+def function_tools(registry: dict, may_decline: bool) -> list[dict]:
     """The benchmark's tools and its Submit action, described as functions."""
     prediction = {
         "type": "object",
@@ -113,6 +122,9 @@ def function_tools(registry: dict) -> list[dict]:
         },
         "required": ["key_evidence_summary", "top_3_predictions"],
     }
+    if may_decline:
+        submit["properties"]["evidence_found"] = {"type": "boolean"}
+        submit["required"].append("evidence_found")
     functions = [("Submit", "Submit the final diagnosis.", submit)]
     for tool in registry.values():
         schema = tool.args_schema.model_json_schema() if tool.args_schema else {"type": "object"}
@@ -130,14 +142,14 @@ def as_text(message) -> str:
     return f"Thought: {thought}\nAction: {call.name}\nAction Input: {call.arguments}"
 
 
-def diagnose(case: str, model: Model, text_calls: bool) -> dict:
+def diagnose(case: str, model: Model, text_calls: bool, may_decline: bool) -> dict:
     path = BENCH / "benchmark/trainticket" / case
     category, number = case.split("/")
     symptom = json.loads((path / "metadata.json").read_text())["query"]
     registry = build_tool_registry(
         create_k8s_tools(str(path), system="train-ticket", fault_category=category)
     )
-    model.start(case, None if text_calls else function_tools(registry))
+    model.start(case, None if text_calls else function_tools(registry, may_decline))
     state = init_case_state(
         case_id=number,
         system_name="trainticket",
@@ -146,7 +158,7 @@ def diagnose(case: str, model: Model, text_calls: bool) -> dict:
         question=(
             "The Kubernetes environment in namespace `train-ticket` is experiencing a fault. "
             f"A high-level symptom has been reported: '{symptom}'. "
-            "Diagnose the root cause of this incident."
+            "Diagnose the root cause of this incident." + (f" {DECLINE}" if may_decline else "")
         ),
     )
     harness = CloudOpsHarness(
@@ -184,14 +196,18 @@ def main() -> None:
     parser.add_argument(
         "--max-cost", type=float, required=True, help="stop after this many dollars"
     )
-    parser.add_argument("--text-calls", action="store_true")
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--text-calls", action="store_true")
+    variant.add_argument("--may-decline", action="store_true")
     args = parser.parse_args()
 
     allowed = json.loads((ROOT / "evals/split.json").read_text())["development"]
     if refused := set(args.cases) - set(allowed):
         parser.error(f"not development cases: {', '.join(sorted(refused))}")
 
-    name = "baseline-text-calls" if args.text_calls else "baseline"
+    name = "baseline"
+    if args.text_calls or args.may_decline:
+        name += "-text-calls" if args.text_calls else "-may-decline"
     out = ROOT / "runs" / name / f"run-{args.run}"
     out.mkdir(parents=True, exist_ok=True)
     model = Model(args.max_cost, out / "calls.jsonl")
@@ -199,7 +215,7 @@ def main() -> None:
         category, number = case.split("/")
         folder = out / category / number
         if not (folder / f"{number}.json").exists():
-            trace = diagnose(case, model, args.text_calls)
+            trace = diagnose(case, model, args.text_calls, args.may_decline)
             if model.stopped:
                 print(f"{case:16} not saved, run it again: {model.stopped}")
                 continue

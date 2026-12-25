@@ -62,6 +62,7 @@ The last five faults are not used in development and are reported separately.
   the disproof test. This shows what each check changes without paying for separate runs.
 - The baseline with a free gate: it hands over unless its three runs agree. If this separates right from wrong
   as well as ProveFirst does, the evidence checks aren't worth their complexity.
+- A control: the baseline with one more field, in which it can say it found no direct evidence.
 - The rules script.
 
 The disproof test stays in the final version only if, on development cases, it stops more wrong answers than
@@ -111,34 +112,47 @@ The judge has no part in the gate and doesn't affect any other result.
 
 ## Development results
 
-Both agents ran once on each of the 40 development cases on 24 and 25 December 2026.
-[Full table](../results/development.txt), [script](../evals/compare.py). Neither prompt was changed after seeing
-these runs. They are for finding problems, and the final cases are still untouched.
+These runs on the 40 development cases are for finding problems. They were made on 24 and 25 December 2026, and the
+final cases are still untouched. [Full table](../results/development.txt), [script](../evals/compare.py).
 
 | | Right | Wrong | Handed over, right | Handed over, wrong | Gate separation |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Rules script | 39 | 1 | 0 | 0 | |
 | Baseline | 27 | 13 | 0 | 0 | |
-| ProveFirst, quotes taken on trust | 27 | 1 | 1 | 11 | 0.88 (0.68 to 1.00) |
-| ProveFirst, after the quote check | 25 | 1 | 3 | 11 | 0.81 (0.58 to 0.97) |
+| Control: baseline that may decline | 27 | 13 | 0 | 0 | 0 |
+| ProveFirst, run 1 | 25 | 1 | 3 | 11 | 0.81 (0.58 to 0.97) |
+| ProveFirst, run 2 | 26 | 2 | 3 | 9 | 0.71 (0.41 to 0.94) |
 
 The rules were written with all 204 cases in view, so their score isn't a fair prediction. It does show how easy
 these faults are to recognise.
 
-ProveFirst declined 11 of its 12 wrong answers, but the quote check had no part in that. The agent has to cite a
-direct reading of the component's state or say it has none, and in those 11 cases it said it had none.
+### Does it matter how the agent is asked?
 
-The quote check made the result slightly worse. It refused five first submissions, and all five diagnoses were
-right. Three were corrected and two ended as hand-overs. It stopped no wrong answer.
+The control is the baseline with one more field, in which it says whether it found direct evidence. The wording is
+close to ProveFirst's. It said yes in all 40 cases, including the 13 it got wrong.
 
-- Three of the five refusals quoted a component's database secret, which has a different name from the component.
-  Two of those then passed with a weaker quote, the line that refers to the secret.
-- In all eight missing-secret cases, the accepted quote shows that a secret is referenced, not that it is missing.
-- All 12 wrong answers are network delay, which doesn't show in any configuration, or gateway routing. In the four
-  gateway cases it got wrong, the agent never read the gateway's configuration.
+ProveFirst must quote a direct reading of the component's own state, or leave the quote out. It left it out in most
+of the cases it got wrong. So on these faults, asking for a specific piece of evidence works and asking for a
+judgement doesn't. The two agents also differ in their prompts and tools, so this isn't proof that the quote alone
+makes the difference.
 
-These runs don't show whether the evidence rules matter, or whether any agent allowed to say "I have no evidence"
-would do as well. The baseline has no way to decline.
+### Does checking the quotes matter?
+
+Not so far. In two runs the check refused eight first submissions, seven of them right. It changed how three
+cases ended, and all three diagnoses were right. The one wrong diagnosis it refused had no state quote and would
+have been handed over anyway. The model misquotes, but it hasn't made up evidence.
+
+After run 1 the check was changed. It had refused three quotes from a component's database secret because the
+secret has a different name. It now accepts a secret or config map that the component's own configuration names.
+
+### Other problems found
+
+- In run 2, three cases closed without any diagnosis, because several calls in one reply used up the call kept for
+  it. That is fixed. They count as wrong and handed over in the table. Without them the separation is 0.65.
+- Both wrong answers accepted in run 2 blame CPU use and quote `cpu: 500m`. The quote is real and proves nothing.
+  In the missing-secret cases, the quote usually shows that a secret is referenced, not that it is missing.
+- All the wrong answers are network delay, which doesn't show in any configuration, or gateway routing. The
+  separation is largely between kinds of fault, and the final cases include five kinds not seen here.
 
 ## Live fixes
 
@@ -192,6 +206,11 @@ The model hasn't invented a quote in a recorded run yet, so that path is covered
 This catches mistakes in the code around the model. It doesn't measure the model.
 
 ## Changes
+
+**25 December 2026, after the first development run.**
+
+- Added a control: the baseline allowed to say it has no evidence. Without it, nobody could tell whether
+  ProveFirst's evidence rules do more than permission to decline.
 
 **24 December 2026, after a [five-case trial](../results/baseline-trial.txt) of the baseline.**
 

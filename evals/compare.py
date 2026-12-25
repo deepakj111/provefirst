@@ -7,6 +7,7 @@ import json
 import random
 from collections import Counter
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import rules
@@ -24,6 +25,7 @@ class Outcome:
     answered: bool
     cost: float
     first_refused: bool = False
+    diagnosed: bool = True
 
 
 def truth(case: str) -> tuple[str, str]:
@@ -32,13 +34,15 @@ def truth(case: str) -> tuple[str, str]:
     return result["fault_object"], result["root_cause"]
 
 
-def baseline(case: str) -> Outcome:
-    folder = ROOT / "runs/baseline/run-1" / case
+def baseline(case: str, runs: str) -> Outcome:
+    folder = ROOT / "runs" / runs / case
     answer = json.loads((folder / f"{folder.name}.json").read_text())["final_answer"]
     calls = json.loads((folder / "calls.json").read_text())
-    first = json.loads(answer)["top_3_predictions"][0] if answer else {}
+    submitted = json.loads(answer) if answer else {"top_3_predictions": [{}]}
+    first = submitted["top_3_predictions"][0]
+    answered = bool(answer) and submitted.get("evidence_found", True)
     right = (first.get("fault_object"), first.get("root_cause")) == truth(case)
-    return Outcome(truth(case)[1], right, bool(answer), sum(call["cost"] for call in calls))
+    return Outcome(truth(case)[1], right, answered, sum(call["cost"] for call in calls))
 
 
 def rules_script(case: str) -> Outcome:
@@ -48,9 +52,11 @@ def rules_script(case: str) -> Outcome:
     return Outcome(truth(case)[1], (f"app/{app}", cause) == truth(case), True, 0)
 
 
-def before_check(case: str) -> Outcome:
+def before_check(case: str, run: int) -> Outcome:
     """What the first submission would have been worth if its quotes were taken on trust."""
-    ledger = Ledger(ROOT / "runs/agent/run-1" / case / "ledger.db")
+    ledger = Ledger(ROOT / f"runs/agent/run-{run}" / case / "ledger.db")
+    if not ledger.diagnoses(case):
+        return Outcome(truth(case)[1], False, False, 0, diagnosed=False)
     _, text, problem = ledger.diagnoses(case)[0]
     guess = Diagnosis.model_validate_json(text)
     right = (guess.component, guess.cause) == truth(case)
@@ -58,8 +64,8 @@ def before_check(case: str) -> Outcome:
     return Outcome(truth(case)[1], right, answered, 0, first_refused=bool(problem))
 
 
-def provefirst(case: str) -> Outcome:
-    folder = ROOT / "runs/agent/run-1" / case
+def provefirst(case: str, run: int) -> Outcome:
+    folder = ROOT / f"runs/agent/run-{run}" / case
     ledger = Ledger(folder / "ledger.db")
     submitted = ledger.diagnoses(case)
     guess = Diagnosis.model_validate_json(submitted[-1][1]) if submitted else None
@@ -69,8 +75,8 @@ def provefirst(case: str) -> Outcome:
         cause=truth(case)[1],
         right=right,
         answered=ledger.closed(case)[0] == "diagnosed",
+        diagnosed=bool(submitted),
         cost=sum(span["attributes"].get("provefirst.cost", 0) for span in spans),
-        first_refused=bool(submitted and submitted[0][2]),
     )
 
 
@@ -105,20 +111,27 @@ def show(name: str, outcomes: list[Outcome]) -> None:
     if right + wrong < len(outcomes):
         low, high = interval(outcomes)
         print(f"  gate separation           {separation(outcomes):.2f} ({low:.2f} to {high:.2f})")
+    guessed = [o for o in outcomes if o.diagnosed]
+    if len(guessed) < len(outcomes):
+        low, high = interval(guessed)
+        print(f"  without the {len(outcomes) - len(guessed)} that ended with no diagnosis")
+        print(f"  gate separation           {separation(guessed):.2f} ({low:.2f} to {high:.2f})")
 
 
 def main() -> None:
     cases = json.loads((ROOT / "evals/split.json").read_text())["development"]
     runs = {
         "Rules script": rules_script,
-        "Baseline": baseline,
-        "ProveFirst, quotes taken on trust": before_check,
-        "ProveFirst, after the quote check": provefirst,
+        "Baseline": partial(baseline, runs="baseline/run-1"),
+        "Control: baseline that may decline": partial(baseline, runs="baseline-may-decline/run-1"),
+        "ProveFirst run 1, quotes taken on trust": partial(before_check, run=1),
+        "ProveFirst run 1, after the quote check": partial(provefirst, run=1),
+        "ProveFirst run 2, quotes taken on trust": partial(before_check, run=2),
+        "ProveFirst run 2, after the quote check": partial(provefirst, run=2),
     }
     outcomes = {name: [read(case) for case in cases] for name, read in runs.items()}
-    print(
-        f"{len(cases)} development cases, one run each. Intervals are 95%, from a bootstrap over cases."
-    )
+    print(f"{len(cases)} development cases. Intervals are 95%, from a bootstrap over cases.")
+    print("In run 2 the quote check accepts a secret that the component's own configuration names.")
     for name, results in outcomes.items():
         show(name, results)
 
@@ -130,12 +143,12 @@ def main() -> None:
         )
         print(f"{cause:28}{cells}   of {len(groups[0])}")
 
-    refused = [o.right for o in outcomes["ProveFirst, quotes taken on trust"] if o.first_refused]
-    print(
-        f"\nFirst submissions refused by the quote check: {len(refused)}, of which {sum(refused)} right"
-    )
-    for name in ("Baseline", "ProveFirst, after the quote check"):
-        print(f"Dollars, {name}: {sum(o.cost for o in outcomes[name]):.2f}")
+    print()
+    for name, results in outcomes.items():
+        if refused := [o.right for o in results if o.first_refused]:
+            print(f"{name}: refused {len(refused)} first submissions, {sum(refused)} right")
+        if cost := sum(o.cost for o in results):
+            print(f"{name}: ${cost:.2f}")
 
 
 if __name__ == "__main__":

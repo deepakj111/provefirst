@@ -1,4 +1,5 @@
-40 development cases, one run each. Intervals are 95%, from a bootstrap over cases.
+40 development cases. Intervals are 95%, from a bootstrap over cases.
+In run 2 the quote check accepts a secret that the component's own configuration names.
 
 Rules script
   best guess right          39
@@ -12,27 +13,54 @@ Baseline
   handed over               0 right, 0 wrong
   right minus L x wrong     27 (L=0), 14 (L=1), -12 (L=3)
 
-ProveFirst, quotes taken on trust
+Control: baseline that may decline
+  best guess right          27
+  answered                  27 right, 13 wrong
+  handed over               0 right, 0 wrong
+  right minus L x wrong     27 (L=0), 14 (L=1), -12 (L=3)
+
+ProveFirst run 1, quotes taken on trust
   best guess right          28
   answered                  27 right, 1 wrong
   handed over               1 right, 11 wrong
   right minus L x wrong     27 (L=0), 26 (L=1), 24 (L=3)
   gate separation           0.88 (0.68 to 1.00)
 
-ProveFirst, after the quote check
+ProveFirst run 1, after the quote check
   best guess right          28
   answered                  25 right, 1 wrong
   handed over               3 right, 11 wrong
   right minus L x wrong     25 (L=0), 24 (L=1), 22 (L=3)
   gate separation           0.81 (0.58 to 0.97)
 
-By fault: right best guesses, and answers given, for each system in the order above
-gateway_misrouted                8  8     3  8     4  3     4  2   of 8
-missing_secret_binding           8  8     8  8     8  8     8  8   of 8
-mysql_invalid_credentials        8  8     8  8     8  8     8  7   of 8
-mysql_invalid_port               8  8     8  8     8  8     8  8   of 8
-pod_network_delay                7  8     0  8     0  1     0  1   of 8
+ProveFirst run 2, quotes taken on trust
+  best guess right          29
+  answered                  27 right, 2 wrong
+  handed over               2 right, 9 wrong
+  right minus L x wrong     27 (L=0), 25 (L=1), 21 (L=3)
+  gate separation           0.75 (0.46 to 0.97)
+  without the 3 that ended with no diagnosis
+  gate separation           0.68 (0.33 to 0.97)
 
-First submissions refused by the quote check: 5, of which 5 right
-Dollars, Baseline: 2.29
-Dollars, ProveFirst, after the quote check: 0.79
+ProveFirst run 2, after the quote check
+  best guess right          29
+  answered                  26 right, 2 wrong
+  handed over               3 right, 9 wrong
+  right minus L x wrong     26 (L=0), 24 (L=1), 20 (L=3)
+  gate separation           0.71 (0.41 to 0.94)
+  without the 3 that ended with no diagnosis
+  gate separation           0.65 (0.28 to 0.94)
+
+By fault: right best guesses, and answers given, for each system in the order above
+gateway_misrouted                8  8     3  8     3  8     4  3     4  2     5  3     5  3   of 8
+missing_secret_binding           8  8     8  8     8  8     8  8     8  8     8  8     8  8   of 8
+mysql_invalid_credentials        8  8     8  8     8  8     8  8     8  7     8  8     8  7   of 8
+mysql_invalid_port               8  8     8  8     8  8     8  8     8  8     8  8     8  8   of 8
+pod_network_delay                7  8     0  8     0  8     0  1     0  1     0  2     0  2   of 8
+
+Baseline: $2.29
+Control: baseline that may decline: $1.89
+ProveFirst run 1, quotes taken on trust: refused 5 first submissions, 5 right
+ProveFirst run 1, after the quote check: $0.79
+ProveFirst run 2, quotes taken on trust: refused 3 first submissions, 2 right
+ProveFirst run 2, after the quote check: $0.76

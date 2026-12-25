@@ -36,17 +36,22 @@ The agent investigates recorded incidents, has its quotes checked, and closes ea
 hand-over note. A case that is killed part-way resumes without repeating finished work;
 [tests](tests/test_graph.py) kill it at seven points. It can't fix anything yet.
 
-On the 40 [development cases](evals/split.json), one run each:
+On the 40 [development cases](evals/split.json):
 
-| | Answered right | Answered wrong | Handed over, best guess right | Handed over, best guess wrong |
-| --- | ---: | ---: | ---: | ---: |
-| [Benchmark's own agent](evals/baseline.py) | 27 | 13 | 0 | 0 |
-| ProveFirst | 25 | 1 | 3 | 11 |
+| | Answered right | Answered wrong | Handed over |
+| --- | ---: | ---: | ---: |
+| [Benchmark's own agent](evals/baseline.py) | 27 | 13 | 0 |
+| The same agent, allowed to say it has no evidence | 27 | 13 | 0 |
+| ProveFirst, first run | 25 | 1 | 14 |
+| ProveFirst, second run | 26 | 2 | 12 |
 
-So it mostly declines when it is wrong. But the quote check didn't cause that. The agent has to leave a quote out
-when it finds no evidence, and that is what caught the wrong answers. The check itself refused two right answers
-and no wrong ones. [The results](docs/evaluation.md#development-results) go through this. The final cases haven't
-been run.
+Asking a model whether it has evidence did nothing: it said yes in all 40 cases, including the 13 it got wrong.
+ProveFirst has to quote a reading of the faulty component's own state, and it leaves that blank in most of the
+cases it gets wrong.
+
+The code that checks the quotes has not earned its place yet. In two runs it changed the outcome of three cases,
+and all three diagnoses were right. [The results](docs/evaluation.md#development-results) go through this. The
+final cases haven't been run.
 
 Two findings have already changed the evaluation. Before building an agent I checked how far fixed rules get on
 the benchmark: a [100-line script](evals/rules.py) with no model diagnoses
@@ -57,7 +62,7 @@ The trial showed that the benchmark's agent, as shipped, wasn't a fair opponent.
 as plain text, and 66 of 84 replies from this model were rejected for their format. With the same tools offered
 as function calls, none were.
 
-Next, in order: a better quote check, one fix that survives a crash, the disproof test and final
+Next, in order: one fix that survives a crash, the disproof test and final
 benchmark run, then the live comparison.
 
 ## Try it on a recorded incident
