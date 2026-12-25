@@ -90,11 +90,24 @@ and compares.
 Only "survived" lets a fix go forward. The model can still choose a weak test, so the share of tests that ever
 disprove anything is reported.
 
+## Demo shop
+
+[The shop](../shop/compose.yaml) is what ProveFirst will repair: a checkout service, a payments service, a database
+and a stand-in for an outside payment company, with 20 orders a second going through. It runs on one machine with
+Docker Compose, and every start is a clean one.
+
+Each service's port, release, pool size and database login are one versioned record, kept in a second database so
+that a broken shop can still be repaired. A service watches its record and restarts its web server when the record
+changes. A release selects code within one image, which is simpler than a real deployment.
+
+[Tests](../tests/test_shop.py) check that a bad release, port, pool size or password breaks checkout, and that the
+earlier configuration fixes it.
+
 ## Fixes
 
 | Action | Allowed when | Undo |
 | --- | --- | --- |
-| Restore configuration, including the image version | The current version isn't the last known good one | Restore the replaced version |
+| Restore configuration, including the release | The current version isn't the last known good one | Restore the replaced version |
 | Restart a service | It is failing its own health check | None |
 
 A table maps causes to actions, and the action's target must be the diagnosed component. Causes that aren't in

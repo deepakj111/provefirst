@@ -28,13 +28,14 @@ Steps 1, 2 and 5 are built. Steps 3 and 4 aren't.
    guess marked as unconfirmed.
 
 It is written in Python with LangGraph, uses Gemini 3.5 Flash-Lite, and talks to its tools over MCP. The demo shop
-it will repair will report metrics through OpenTelemetry.
+it will repair reports metrics through OpenTelemetry.
 
 ## Status
 
 The agent investigates recorded incidents, has its quotes checked, and closes each case with a diagnosis or a
 hand-over note. A case that is killed part-way resumes without repeating finished work;
-[tests](tests/test_graph.py) kill it at seven points. It can't fix anything yet.
+[tests](tests/test_graph.py) kill it at seven points. The
+[demo shop](docs/architecture.md#demo-shop) runs and can be broken on purpose, but the agent can't fix it yet.
 
 On the 40 [development cases](evals/split.json):
 
