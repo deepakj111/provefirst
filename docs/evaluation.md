@@ -151,9 +151,12 @@ the ledger's final record is wrong.
 
 ## Checks on each pull request
 
-GitHub Actions replays a few development cases through the real flow with saved model responses. They cover an
-accepted diagnosis, an invented quote, a disproved diagnosis and a case with missing data. A changed prompt has
-no saved response, so it fails until the case is recorded again.
+GitHub Actions runs the tests and [replays](../tests/test_replay.py) three runs from the trial through the real
+flow with saved model replies: two accepted diagnoses, one of them with a query that was never recorded, and one
+hand-over. A changed prompt has no saved reply, so it fails until the case is run and saved again.
+
+The model hasn't invented a quote in a recorded run yet, so that path is covered by a
+[scripted test](../tests/test_graph.py). A disproved diagnosis will be added with the disproof test.
 
 This catches mistakes in the code around the model. It doesn't measure the model.
 

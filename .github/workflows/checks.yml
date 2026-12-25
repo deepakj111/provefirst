@@ -1,0 +1,33 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.11"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      # Without these recorded incidents the replay and contract tests would be skipped.
+      - name: Get the recorded incidents
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/LLM4Ops/Cloud-OpsBench bench
+          git -C bench sparse-checkout set --no-cone /agents/ /cloudopsbench_mcp/ \
+            /process-label/trainticket/ /benchmark/trainticket/startup/1/ \
+            /benchmark/trainticket/runtime/40/ /benchmark/trainticket/performance/1/
+          git -C bench checkout a38ef39616e1d1dfaa497948eb140ce5d58223cc
+      - run: uv run pytest
