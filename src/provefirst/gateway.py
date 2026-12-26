@@ -31,6 +31,16 @@ class Gateway:
     async def call(self, tool: str, arguments: dict) -> str:
         if tool not in self.system.kinds:
             return f"Unknown tool {tool}. Available: {', '.join(self.system.kinds)}."
+        evidence = await self.collect(tool, arguments)
+        if evidence.status is Status.NOT_RECORDED:
+            return (
+                f"{evidence.id} [not recorded] Nobody captured this query, so it says nothing "
+                "about the system. Try a broader query or another tool."
+            )
+        return self._show(evidence, 0)
+
+    async def collect(self, tool: str, arguments: dict) -> Evidence:
+        """Run a query and store the result, without showing it to the agent."""
         # A recorded case never changes, so repeating a query can't give new evidence.
         evidence = None
         if not self.system.live:
@@ -42,12 +52,7 @@ class Gateway:
             events = str(arguments.get("resource_type", "")).lower().startswith("event")
             kind = "text" if events else self.system.kinds[tool]
             evidence = self.ledger.add_evidence(self.case_id, tool, arguments, status, kind, text)
-        if evidence.status is Status.NOT_RECORDED:
-            return (
-                f"{evidence.id} [not recorded] Nobody captured this query, so it says nothing "
-                "about the system. Try a broader query or another tool."
-            )
-        return self._show(evidence, 0)
+        return evidence
 
     def read(self, evidence_id: str, offset: int = 0, find: str = "") -> str:
         """Show more of a stored result, from an offset or from the next match after it."""

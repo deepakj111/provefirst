@@ -58,11 +58,13 @@ def message(*calls):
 class Model:
     """Replies from a script, by how far the conversation has got. Logs every call to a file."""
 
-    def __init__(self, folder, script):
-        self.log, self.script = folder / "model.txt", script
+    def __init__(self, folder, script, test=None):
+        self.log, self.script, self.test = folder / "model.txt", script, test
         self.choices = []
 
     def call(self, messages, tools, tool_choice):
+        if tool_choice != "required" and tool_choice["function"]["name"] == "submit_test":
+            return message(("submit_test", self.test))
         turn = sum(message["role"] != "tool" for message in messages[2:])
         with self.log.open("a") as log:
             log.write(f"{turn}\n")
@@ -80,11 +82,11 @@ class Source:
         return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], is_error=False)
 
 
-def run(folder, script, config_db=None):
+def run(folder, script, config_db=None, test=None):
     async def go():
         async with AsyncSqliteSaver.from_conn_string(str(folder / "progress.db")) as saver:
             ledger = Ledger(folder / "ledger.db")
-            model = Model(folder, script)
+            model = Model(folder, script, test)
             system = System(Source(), KINDS, Snapshot({}, {}).status, live=False)
             closed = await investigate(CASE, system, ledger, model, saver, config_db)
             return closed, ledger, model
@@ -196,8 +198,31 @@ def test_a_killed_case_resumes_without_repeating_work(
     assert sorted(turns) == sorted([0, 1, 2, 3, *repeated])
 
 
+NOWHERE = "postgresql://127.0.0.1:1/none"
+
+
+def disproof(right, rival):
+    return {
+        "rival": "app/ts-payment, slow",
+        "tool": "GetErrorLogs",
+        "arguments": "{}",
+        "if_right": {"text": right},
+        "if_rival": {"text": rival},
+    }
+
+
 def test_a_cause_without_a_listed_fix_goes_to_a_person(tmp_path):
     # The database isn't reachable, so this also shows that it isn't needed to decide.
-    (result, reason, _), ledger, _ = run(tmp_path, SCRIPT, "postgresql://127.0.0.1:1/none")
+    test = disproof("Connection refused", "timed out")
+    (result, reason, _), ledger, _ = run(tmp_path, SCRIPT, NOWHERE, test)
     assert (result, reason) == ("handed_over", "no listed fix for bad_port")
     assert ledger.proposed("a") is None
+
+
+def test_a_disproved_diagnosis_never_reaches_the_gate(tmp_path):
+    # Reaching the gate would give a different reason.
+    test = disproof("timed out", "Connection refused")
+    (result, reason, note), _, _ = run(tmp_path, SCRIPT, NOWHERE, test)
+    assert result == "handed_over"
+    assert reason == "disproved: E3 fits another explanation: app/ts-payment, slow"
+    assert "Best guess, not confirmed" in note

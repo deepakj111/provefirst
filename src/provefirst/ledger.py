@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS diagnoses (
     diagnosis TEXT NOT NULL, problem TEXT NOT NULL, checked_at TEXT NOT NULL,
     PRIMARY KEY (case_id, call)
 );
+CREATE TABLE IF NOT EXISTS tests (
+    case_id TEXT NOT NULL REFERENCES cases (id), attempt INTEGER NOT NULL,
+    test TEXT NOT NULL, written_at TEXT NOT NULL,
+    PRIMARY KEY (case_id, attempt)
+);
+CREATE TABLE IF NOT EXISTS test_results (
+    case_id TEXT NOT NULL, attempt INTEGER NOT NULL,
+    result TEXT NOT NULL, reason TEXT NOT NULL, decided_at TEXT NOT NULL,
+    PRIMARY KEY (case_id, attempt), FOREIGN KEY (case_id, attempt) REFERENCES tests
+);
 CREATE TABLE IF NOT EXISTS closed (
     case_id TEXT PRIMARY KEY REFERENCES cases (id),
     result TEXT NOT NULL, reason TEXT NOT NULL, note TEXT NOT NULL, closed_at TEXT NOT NULL
@@ -47,7 +57,10 @@ CREATE TABLE IF NOT EXISTS outcomes (
     PRIMARY KEY (action_id, phase)
 );
 """
-TABLES = ("cases", "evidence", "shown", "diagnoses", "closed", "actions", "approvals", "outcomes")
+TABLES = (
+    *("cases", "evidence", "shown", "diagnoses", "tests", "test_results"),
+    *("closed", "actions", "approvals", "outcomes"),
+)
 
 
 class Status(StrEnum):
@@ -174,6 +187,31 @@ class Ledger:
             "SELECT call, diagnosis, problem FROM diagnoses WHERE case_id = ? ORDER BY call",
             (case_id,),
         ).fetchall()
+
+    def add_test(self, case_id: str, attempt: int, test: str) -> str:
+        """Record what a test expects, before it is run."""
+        self.db.execute(
+            "INSERT OR IGNORE INTO tests VALUES (?, ?, ?, ?)", (case_id, attempt, test, _now())
+        )
+        return self.test(case_id, attempt)
+
+    def test(self, case_id: str, attempt: int) -> str | None:
+        row = self.db.execute(
+            "SELECT test FROM tests WHERE case_id = ? AND attempt = ?", (case_id, attempt)
+        ).fetchone()
+        return row and row[0]
+
+    def add_test_result(self, case_id: str, attempt: int, result: str, reason: str) -> None:
+        self.db.execute(
+            "INSERT OR IGNORE INTO test_results VALUES (?, ?, ?, ?, ?)",
+            (case_id, attempt, result, reason, _now()),
+        )
+
+    def test_result(self, case_id: str, attempt: int) -> tuple[str, str] | None:
+        return self.db.execute(
+            "SELECT result, reason FROM test_results WHERE case_id = ? AND attempt = ?",
+            (case_id, attempt),
+        ).fetchone()
 
     def close_case(self, case_id: str, result: str, reason: str, note: str) -> None:
         self.db.execute(

@@ -22,6 +22,9 @@ def write_note(ledger: Ledger, case_id: str, result: str, reason: str) -> str:
             lines.append(f"  Problem with the evidence: {problem}")
     else:
         lines.append("No diagnosis was reached.")
+    for attempt in (1, 2):
+        if tested := ledger.test_result(case_id, attempt):
+            lines.append(f"Test {attempt}: {tested[0]}, {tested[1]}")
     lines.append(f"{'Proposed' if result == 'proposed' else f'Closed as {result}'}: {reason}")
 
     evidence = ledger.all_evidence(case_id)

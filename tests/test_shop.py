@@ -122,7 +122,15 @@ def test_an_approved_restore_repairs_the_shop(tmp_path):
         ("GetConfiguration", {"service": "checkout"}),
         ("submit_diagnosis", diagnosis),
     ]
-    result, action_id, note = asyncio.run(oncall.run("a", tmp_path, Model(tmp_path, script)))
+    disproof = {
+        "rival": "database/shop-db, unresponsive",
+        "tool": "GetLogs",
+        "arguments": '{"service": "shop-db"}',
+        "if_right": {"text": 'column "total_cents" of relation'},
+        "if_rival": {"text": "shutting down"},
+    }
+    model = Model(tmp_path, script, disproof)
+    result, action_id, note = asyncio.run(oncall.run("a", tmp_path, model))
     assert result == "proposed", note
     # Running it again finds the proposal instead of investigating again.
     assert asyncio.run(oncall.run("a", tmp_path, None))[1] == action_id

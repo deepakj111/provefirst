@@ -24,7 +24,7 @@ flowchart TD
 ```
 
 Two boxes use a language model: the investigator, which runs a tool loop, and the skeptic, which is a single
-call. Recorded incidents stop at the gate because there is nothing to fix.
+call, repeated once if its test can't be used. Recorded incidents stop at the gate because there is nothing to fix.
 
 LangGraph runs the steps from the investigator to the approval and saves progress after each one, so a case can
 wait for a person or survive a restart. The ledger holds the facts: evidence, approvals and what was changed.
@@ -77,18 +77,24 @@ also includes its recent events, and the check doesn't tell those apart from its
 
 ## Disproof test
 
-The skeptic sees the diagnosis and the quoted evidence, not the investigator's reasoning. It names a rival
-cause and one query, and states before the query runs what text would appear under each. Code runs the query
-and compares.
+The skeptic sees the diagnosis, the quoted evidence and the start of every other result the agent was shown, but
+not the agent's reasoning. It names a rival cause and one query, and states before the query runs what text would
+appear under each. It may add a condition on the number after the text, such as more than 20 timeouts. Code stores
+that, runs the query and compares.
+
+Both explanations have to predict something that appears. If "this text is missing" were allowed, a wrong guess at a
+log line's wording would pass as evidence. The query can't be one of the two that were quoted. It may repeat another
+one, and on the shop it usually does, because the agent has read nearly everything there. So this is mostly a second
+look at the evidence with a rival in mind, not a blind prediction.
 
 | Result | Outcome |
 | --- | --- |
 | Only the text expected if the diagnosis is right | survived |
 | Only the text expected if the rival is right | disproved |
-| Both, neither, or no usable result | not tested |
+| Both, neither, or no usable result | not tested, and one more try without being shown the result |
 
-Only "survived" lets a fix go forward. The model can still choose a weak test, so the share of tests that ever
-disprove anything is reported.
+Only "survived" lets a fix go forward. The model can still choose a weak test, and in the
+[first trial](evaluation.md#the-disproof-test) it often did.
 
 ## Demo shop
 
@@ -117,8 +123,8 @@ earlier configuration fixes it.
 A table maps causes to actions, and the action's target must be the diagnosed component. Causes that aren't in
 the table are handed over. Code picks the configuration version, not the model. The table also names the setting each
 cause is about, and that setting must have changed since the configuration was last good. If the agent blames the
-port and only the pool size changed, nothing is proposed. The disproof test isn't built yet, so a proposal rests on
-the quote check and this one.
+port and only the pool size changed, nothing is proposed. On the shop the diagnosis must also survive
+the disproof test. Recorded incidents skip it until it has been measured on the development cases.
 
 Approval covers one exact action and its undo, and expires after ten minutes. Both are signed with a key that
 the agent process doesn't have, so the agent can't approve its own proposal or alter an approved one. Approval

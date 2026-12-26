@@ -28,7 +28,13 @@ def _query(query: str) -> list[dict]:
 
 @server.tool()
 def GetMetrics(service: Service) -> str:
-    """Requests a service answered and calls it made to others, over the last 30 seconds."""
+    """Requests a service answered and calls it made to others, over the last 30 seconds.
+
+    Lines look like "  error: 12" and "  payments timeout: 12, taking 1.90 s on average". Outcomes are
+    ok, error and timeout. Checkout calls the database and payments. Payments calls the database and
+    the provider. For the database, only the wait for a connection from the service's own pool is
+    counted, not the queries.
+    """
     chosen = f'{{job="{service}"}}[{WINDOW}s]'
     requests = _query(f"sum by (outcome) (increase(requests_total{chosen}))")
     if not requests:
@@ -61,7 +67,10 @@ def GetLogs(service: Literal["checkout", "payments", "shop-db"], lines: int = 40
 
 @server.tool()
 def GetConfiguration(service: Service) -> str:
-    """The configuration a service should be running, and how it differs from the last good one."""
+    """The configuration a service should be running, and how it differs from the last good one.
+
+    Lines look like "  port: 8000" and "  port: 8001, was 8000 in revision 1".
+    """
     with psycopg.connect(READER) as db:
         revision, content, changed = db.execute(
             "SELECT revision, content, changed_at FROM current "

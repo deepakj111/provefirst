@@ -12,6 +12,7 @@ from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field, ValidationError
 
 from provefirst.checks import Diagnosis, quote_check
+from provefirst.disproof import disprove
 from provefirst.gate import gate
 from provefirst.gateway import Gateway, System
 from provefirst.handover import write_note
@@ -82,15 +83,18 @@ def build(
     ledger: Ledger,
     model: Model,
     tools: list[dict],
-    case_id: str,
+    case: Case,
     saver,
     config_db: str | None,
 ) -> CompiledStateGraph:
+    case_id = case.id
+    about = {"system": case.system, "components": case.components, "causes": case.causes}
+
     async def think(progress: Progress) -> dict:
         last = progress["calls"] >= MAX_CALLS - 1
         choice = {"type": "function", "function": {"name": SUBMIT}} if last else "required"
         message = await asyncio.to_thread(
-            model.call, progress["messages"], tools=tools, tool_choice=choice
+            model.call, progress["messages"], tools=tools + OWN_TOOLS, tool_choice=choice
         )
         if message.get("tool_calls"):
             return {"messages": [message]}
@@ -130,6 +134,11 @@ def build(
             outcome = ("handed_over", "limit reached")
         return {"messages": replies, "calls": calls - progress["calls"], "outcome": outcome}
 
+    async def challenge(progress: Progress) -> dict:
+        result, reason = await disprove(gateway, ledger, model, about, tools)
+        outcome = None if result == "survived" else ("handed_over", f"{result}: {reason}")
+        return {"outcome": outcome}
+
     async def propose(progress: Progress) -> dict:
         return {"outcome": gate(ledger, config_db, case_id)}
 
@@ -148,16 +157,20 @@ def build(
         if not progress["outcome"]:
             return "think"
         # A recorded incident has nothing to fix.
-        return "propose" if config_db and progress["outcome"][0] == "diagnosed" else "close"
+        return "challenge" if config_db and progress["outcome"][0] == "diagnosed" else "close"
 
     graph = StateGraph(Progress)
     graph.add_node("think", think)
     graph.add_node("act", act)
+    graph.add_node("challenge", challenge)
     graph.add_node("propose", propose)
     graph.add_node("close", close)
     graph.add_edge(START, "think")
     graph.add_conditional_edges("think", after_thinking, ["think", "act", "close"])
-    graph.add_conditional_edges("act", after_acting, ["think", "propose", "close"])
+    graph.add_conditional_edges("act", after_acting, ["think", "challenge", "close"])
+    graph.add_conditional_edges(
+        "challenge", lambda p: "close" if p["outcome"] else "propose", ["close", "propose"]
+    )
     # A case with a proposal stays open until its outcome is known.
     graph.add_conditional_edges(
         "propose", lambda p: END if p["outcome"][0] == "proposed" else "close", [END, "close"]
@@ -176,9 +189,9 @@ async def investigate(
     """
     ledger.open_case(case.id, case.symptom, case.source)
     listed = (await system.client.list_tools()).tools
-    tools = [_function(t.name, t.description or "", t.input_schema) for t in listed] + OWN_TOOLS
+    tools = [_function(t.name, t.description or "", t.input_schema) for t in listed]
     gateway = Gateway(system, ledger, case.id)
-    app = build(gateway, ledger, model, tools, case.id, saver, config_db)
+    app = build(gateway, ledger, model, tools, case, saver, config_db)
     config = {"configurable": {"thread_id": case.id}, "recursion_limit": 3 * MAX_CALLS}
 
     start = None
