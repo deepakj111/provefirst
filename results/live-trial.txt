@@ -1,0 +1,16 @@
+ProveFirst trial on the demo shop, 25 December 2026
+gemini-3.5-flash-lite, medium reasoning effort, 20 calls, one run per failure. No disproof test. A script approved
+the fixes. From `uv run evals/live.py --max-cost 0.25`.
+
+failure                  answer  closed as     fix applied  recovered  seconds  dollars
+bad release              right   proposed      yes          yes             10   0.0043
+wrong port               right   proposed      yes          yes             20   0.0061
+pool too small           right   proposed      yes          yes             41   0.0069
+wrong password           right   proposed      yes          yes             31   0.0091
+slow outside provider    right   handed over   -            -               41   0.0245
+all                                                                              0.0510
+
+Seconds are from the start of the investigation to the proposal or hand-over.
+
+The provider case was handed over because the agent had no reading of the provider's own state. It has no tool that
+could give one, so that hand-over was built in. It spent twelve calls, four of them rereading results.

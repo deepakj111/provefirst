@@ -184,6 +184,17 @@ I write both the failures and the fixes, and five repeats of ten situations aren
 incidents. This can show that a safeguard works or fails in these situations. It can't give a rate of harm. A
 script approves the fixes, so human judgement isn't tested.
 
+### First trial
+
+One run each of [five failures](../results/live-trial.txt) with the real model: four bad configurations and a slow
+provider. ProveFirst named the right cause in all five. It proposed restoring the configuration in the first four,
+and the shop recovered each time. It handed the provider over. The five investigations cost $0.05.
+
+This shows that the whole path works, not that the agent diagnoses well. Its configuration tool lists what changed
+since the last good version, and in four cases that one change was the fault. A script that restores whatever
+changed would also have got these five right. The harder situations in the table above, such as a harmless change
+next to a real fault, haven't been run.
+
 ## Crash tests
 
 [These tests](../tests/test_actions.py) run the action server's apply step in a process of its own, kill that process

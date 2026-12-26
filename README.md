@@ -17,8 +17,7 @@ person can roll back or restart at any time, and during a serious outage
 
 ## How it works
 
-Steps 1, 2 and 5 are built, and so is the approved fix in step 4. Step 3 and the link from a diagnosis to a
-proposal aren't.
+All but step 3 are built. Until it is, a proposal needs only the checks in steps 2 and 4.
 
 1. An agent investigates through read-only tools. Every result is stored with an ID.
 2. Its diagnosis names a component and a cause, and quotes stored results. Code checks the quotes.
@@ -39,8 +38,11 @@ hand-over note. A case that is killed part-way resumes without repeating finishe
 [demo shop](docs/architecture.md#demo-shop) runs and can be broken on purpose.
 
 A separate action server can restore the shop's last good configuration once a person has approved it. In
-[tests](docs/evaluation.md#crash-tests) that kill it at six points during a fix, no retry applied the fix twice. The
-agent doesn't investigate the shop yet, so a test makes the proposal.
+[tests](docs/evaluation.md#crash-tests) that kill it at six points during a fix, no retry applied the fix twice.
+
+In a [first trial](docs/evaluation.md#first-trial) on the shop, the agent diagnosed four bad configurations and a slow
+outside provider correctly, one run each. The four proposed fixes worked and the provider went to a person. These
+were easy cases: a script that restores whatever changed would have done as well.
 
 On the 40 [development cases](evals/split.json):
 
