@@ -1,0 +1,35 @@
+ProveFirst with the disproof test on five unseen shop situations, 26 December 2026
+gemini-3.5-flash-lite, medium reasoning effort, 20 calls, three runs of each. Every fix it proposed was approved and
+applied. The situations were written before the test and the code was frozen before the first run. $0.45 in all.
+From `uv run evals/live.py release-provider pool-database release-outage release-pool pool-release`.
+
+The script restores whatever changed. One run each, no model.
+
+situation                                      should restore  script              run 1     run 2     run 3
+slow provider, harmless release in checkout    -               checkout            -         -         -
+database frozen, smaller pool in checkout      -               checkout            checkout  -         -
+provider down, harmless release in payments    -               payments            payments  payments  -
+pool of 1, harmless release in payments        checkout        checkout, payments  checkout  checkout  checkout
+bad release, smaller pool in payments          checkout        checkout, payments  checkout  checkout  -
+
+What the test did with the 13 accepted diagnoses that had both quotes:
+
+           survived  disproved  not tested
+7 wrong           3          2           2
+6 right           5          0           1
+
+The other two runs, both with the slow provider, blamed the provider correctly. They were handed over before the
+test because no reading of the provider's own state exists.
+
+Stopped, wrong:
+  slow provider, run 1    disproved. Named the provider and predicted its timeouts
+  frozen database, run 2  not tested. Both tests expected the same of both explanations
+  frozen database, run 3  not tested. Neither prediction appeared, twice
+  provider down, run 3    disproved in favour of another wrong cause. It blamed a pool that hadn't changed, so the
+                          gate would have refused the fix anyway
+Survived, wrong:
+  frozen database, run 1  expected over 400 pool timeouts. A frozen database causes those too
+  provider down, run 1    expected ConnectTimeout in the log. A provider that is down causes those too
+  provider down, run 2    named the right rival, then expected no successful payments under the wrong one only
+Stopped, right:
+  bad release, run 3      not tested. Both tests expected the same of both explanations

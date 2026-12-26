@@ -17,7 +17,7 @@ person can roll back or restart at any time, and during a serious outage
 
 ## How it works
 
-All but step 3 are built. Until it is, a proposal needs only the checks in steps 2 and 4.
+All five are built. Step 3 is the weakest: it let three of seven wrong diagnoses through in its first trial.
 
 1. An agent investigates through read-only tools. Every result is stored with an ID.
 2. Its diagnosis names a component and a cause, and quotes stored results. Code checks the quotes.
@@ -47,7 +47,12 @@ were easy cases: a script that restores whatever changed does as well.
 On [three harder situations](docs/evaluation.md#provefirst-on-the-harder-situations), run three times each, it
 restored only the faulty service in two of them, where the script also undid a harmless change. In the third it failed
 every time. A provider was slow, checkout had just had a harmless change, and the agent blamed the change even though
-it had read that calls to the provider were timing out. The checks built so far don't catch that.
+it had read that calls to the provider were timing out. The quote check and the gate don't catch that.
+
+The disproof test, step 3, was added for this and tried on
+[five situations it wasn't developed on](docs/evaluation.md#the-disproof-test), three runs each. It stopped four of
+seven wrong diagnoses and one of six right ones. The other three wrong ones led to a needless restore. The script made
+one in all five situations.
 
 On the 40 [development cases](evals/split.json):
 
@@ -75,7 +80,8 @@ The trial showed that the benchmark's agent, as shipped, wasn't a fair opponent.
 as plain text, and 66 of 84 replies from this model were rejected for their format. With the same tools offered
 as function calls, none were.
 
-Next, in order: restarting a service, the disproof test and final benchmark run, then the live comparison.
+Next, in order: a better way to catch a harmless change that gets the blame, restarting a service, the final
+benchmark run, then the live comparison.
 
 ## Try it on a recorded incident
 

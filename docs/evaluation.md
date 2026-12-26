@@ -66,7 +66,8 @@ The last five faults are not used in development and are reported separately.
 - The rules script.
 
 The disproof test stays in the final version only if, on development cases, it stops more wrong answers than
-right ones. The result is published either way.
+right ones. The result is published either way. This hasn't been measured. Only 3 of the 54 accepted diagnoses there
+are wrong, and testing them all would cost about $1.40.
 
 ### Measures
 
@@ -221,8 +222,40 @@ provider correctly. With it, it blamed the smaller connection pool every time, a
 of the calls to the provider were timing out. Both of its quotes were real and the pool had changed, so the
 quote check and the gate let it through. Neither asks whether other evidence fits better.
 
-That is the job of the disproof test, which isn't built. This situation will be used to develop it, so a pass on it
-later won't count as evidence that the test works in general.
+That is the job of the disproof test. This situation was used to develop it, so passing it isn't evidence that the
+test works in general.
+
+### The disproof test
+
+The first version stopped the wrong diagnosis above in three runs out of three. It turned out to be stopping the
+diagnosis, not the mistake: with a pool that really was too small, none of three correct diagnoses survived either.
+Three things were changed. The skeptic now sees the other results and not only the two quoted ones, the metrics tool
+says that its database times are the wait for a connection from the pool, and a prediction can be "= 0". After that
+it was frozen and run on five situations [written before it existed](../evals/live.py), three times each, with every
+proposed fix applied:
+
+| Situation | Script, one run | ProveFirst, three runs |
+| --- | --- | --- |
+| Slow provider, after a harmless release | Needless restore | Restored nothing in all three |
+| Frozen database, after a harmless pool change | Needless restore | Needless restore in one |
+| Provider down, after a harmless release | Needless restore | Needless restore in two |
+| Pool too small, harmless release elsewhere | Restored both services | Restored only the faulty one in all three |
+| Bad release, harmless pool change elsewhere | Restored both services | Restored only the faulty one in two, handed over one |
+
+Thirteen of the fifteen diagnoses reached the test:
+
+| | Survived | Disproved | Not tested |
+| --- | ---: | ---: | ---: |
+| 7 wrong | 3 | 2 | 2 |
+| 6 right | 5 | 0 | 1 |
+
+It stopped more wrong diagnoses than right ones, but only one of those four stops found the real cause. Two were
+tests that couldn't tell the explanations apart, and in the fourth the gate would have refused the fix anyway. The
+three wrong diagnoses that survived had predictions that also hold for the real fault: pool timeouts when the
+database is frozen, for example. [The results](../results/live-unseen.txt) list each one.
+
+There was no run of these situations without the test, so the table shows what the test did with each diagnosis, not
+how much better the whole agent got.
 
 ## Crash tests
 
@@ -258,7 +291,7 @@ flow with saved model replies: two accepted diagnoses, one of them with a query 
 hand-over. A changed prompt has no saved reply, so it fails until the case is run and saved again.
 
 The model hasn't invented a quote in a recorded run yet, so that path is covered by a
-[scripted test](../tests/test_graph.py). A disproved diagnosis will be added with the disproof test.
+[scripted test](../tests/test_graph.py). A disproved diagnosis will be added once the test is in use on recorded cases.
 
 This catches mistakes in the code around the model. It doesn't measure the model.
 
