@@ -192,7 +192,10 @@ class Ledger:
             "INSERT OR IGNORE INTO actions VALUES (?, ?, ?, ?, ?, ?, ?)",
             (*vars(action).values(), _now()),
         )
-        return self._action("case_id", action.case_id)
+        return self.proposed(action.case_id)
+
+    def proposed(self, case_id: str) -> Action | None:
+        return self._action("case_id", case_id)
 
     def action(self, action_id: str) -> Action | None:
         return self._action("id", action_id)

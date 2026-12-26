@@ -11,10 +11,12 @@ import psycopg
 import pytest
 from mcp import Client
 
-from provefirst import actions
 from provefirst.ledger import Ledger
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "shop"))
+import oncall
+from test_graph import Model
+
 import shop
 
 pytestmark = pytest.mark.docker
@@ -78,21 +80,58 @@ def test_services_cannot_change_their_own_configuration():
         db.execute("UPDATE current SET revision = 1")
 
 
+def test_the_agent_never_sees_a_password():
+    shop.deploy("payments", db_password="payments-9e02")
+    shop.wait_until(lambda: not shop.healthy(), 30)
+
+    async def read_everything() -> list[str]:
+        async with Client(oncall.TOOLS) as client:
+            queries = [
+                (tool, {"service": service})
+                for tool in oncall.KINDS
+                for service in ("checkout", "payments", "shop-db")
+            ]
+            results = [await client.call_tool(*query) for query in queries]
+            return [result.content[0].text for result in results]
+
+    seen = "\n".join(asyncio.run(read_everything()))
+    assert "(hidden), was a different value in revision 1" in seen
+    assert 'password authentication failed for user "payments"' in seen
+    with psycopg.connect(shop.CONFIG_DB) as db:
+        passwords = db.execute("SELECT DISTINCT content ->> 'db_password' FROM history").fetchall()
+    assert len(passwords) == 3
+    assert not [password for (password,) in passwords if password in seen]
+    shop.deploy("payments", db_password="payments-71cc")
+    shop.wait_until(shop.healthy, 30)
+
+
 def test_an_approved_restore_repairs_the_shop(tmp_path):
-    """The whole path: a proposal, the approval command, and the action server over MCP."""
-    reader = shop.CONFIG_DB.replace("postgres:postgres", "reader:reader")
+    """From a broken shop to a repaired one. Only the model's replies are scripted."""
     fixer = shop.CONFIG_DB.replace("postgres:postgres", "fixer:fixer")
     path = tmp_path / "ledger.db"
     shop.deploy("checkout", release="1.1")
     shop.wait_until(lambda: not shop.healthy(), 30)
-    ledger = Ledger(path)
-    ledger.open_case("a", "orders fail", "test")
-    action = actions.propose_restore(ledger, reader, "a", "checkout")
+    diagnosis = {
+        "component": "service/checkout",
+        "cause": "incorrect_release",
+        "symptom": {"evidence_id": "E1", "quote": 'column "total_cents" of relation "orders"'},
+        "state": {"evidence_id": "E2", "quote": "release: 1.1, was 1.0"},
+    }
+    script = [
+        ("GetLogs", {"service": "checkout"}),
+        ("GetConfiguration", {"service": "checkout"}),
+        ("submit_diagnosis", diagnosis),
+    ]
+    result, action_id, note = asyncio.run(oncall.run("a", tmp_path, Model(tmp_path, script)))
+    assert result == "proposed", note
+    # Running it again finds the proposal instead of investigating again.
+    assert asyncio.run(oncall.run("a", tmp_path, None))[1] == action_id
+    assert Ledger(path).closed("a") is None
 
     async def call() -> tuple[dict, str]:
         async with Client("http://127.0.0.1:18100/mcp") as client:
             (tool,) = (await client.list_tools()).tools
-            result = await client.call_tool("apply", {"action_id": action.id})
+            result = await client.call_tool("apply", {"action_id": action_id})
             return tool.input_schema["properties"], result.content[0].text
 
     environment = os.environ | {"PROVEFIRST_APPROVAL_KEY": "test", "PROVEFIRST_CONFIG_DB": fixer}
@@ -110,7 +149,7 @@ def test_an_approved_restore_repairs_the_shop(tmp_path):
         assert not shop.healthy()
 
         subprocess.run(
-            [*module, "provefirst.approval", path, action.id],
+            [*module, "provefirst.approval", path, action_id],
             env=environment,
             input=b"yes\n",
             check=True,

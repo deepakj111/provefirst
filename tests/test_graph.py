@@ -11,11 +11,12 @@ import pytest
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from provefirst import graph
+from provefirst.gateway import System
 from provefirst.graph import Case, investigate
 from provefirst.ledger import Ledger
-from provefirst.snapshot import Snapshot
+from provefirst.snapshot import KINDS, Snapshot
 
-CASE = Case("a", "orders fail", "app/ts-order", "bad_port", "test")
+CASE = Case("a", "orders fail", "app/ts-order", "bad_port", "test", "a shop")
 YAML = "kind: Deployment\nport: 3307\n"
 LOGS = ("GetRecentLogs", {"service_name": "ts-order"})
 CONFIG = ("GetAppYAML", {"app_name": "ts-order"})
@@ -79,12 +80,13 @@ class Source:
         return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], is_error=False)
 
 
-def run(folder, script):
+def run(folder, script, config_db=None):
     async def go():
         async with AsyncSqliteSaver.from_conn_string(str(folder / "progress.db")) as saver:
             ledger = Ledger(folder / "ledger.db")
             model = Model(folder, script)
-            closed = await investigate(CASE, Source(), Snapshot({}, {}), ledger, model, saver)
+            system = System(Source(), KINDS, Snapshot({}, {}).status, live=False)
+            closed = await investigate(CASE, system, ledger, model, saver, config_db)
             return closed, ledger, model
 
     return asyncio.run(go())
@@ -192,3 +194,10 @@ def test_a_killed_case_resumes_without_repeating_work(
     # Only a model call that hadn't been saved is paid for twice.
     turns = [int(line) for line in model.log.read_text().split()]
     assert sorted(turns) == sorted([0, 1, 2, 3, *repeated])
+
+
+def test_a_cause_without_a_listed_fix_goes_to_a_person(tmp_path):
+    # The database isn't reachable, so this also shows that it isn't needed to decide.
+    (result, reason, _), ledger, _ = run(tmp_path, SCRIPT, "postgresql://127.0.0.1:1/none")
+    assert (result, reason) == ("handed_over", "no listed fix for bad_port")
+    assert ledger.proposed("a") is None

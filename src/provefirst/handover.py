@@ -10,7 +10,7 @@ def write_note(ledger: Ledger, case_id: str, result: str, reason: str) -> str:
     if submitted:
         _, text, problem = submitted[-1]
         diagnosis = Diagnosis.model_validate_json(text)
-        found = "Diagnosis" if result == "diagnosed" else "Best guess, not confirmed"
+        found = "Diagnosis" if result in ("diagnosed", "proposed") else "Best guess, not confirmed"
         lines.append(f"{found}: {diagnosis.component}, {diagnosis.cause}")
         for role in ("symptom", "state"):
             citation = getattr(diagnosis, role)
@@ -22,7 +22,7 @@ def write_note(ledger: Ledger, case_id: str, result: str, reason: str) -> str:
             lines.append(f"  Problem with the evidence: {problem}")
     else:
         lines.append("No diagnosis was reached.")
-    lines.append(f"Closed as {result}: {reason}")
+    lines.append(f"{'Proposed' if result == 'proposed' else f'Closed as {result}'}: {reason}")
 
     evidence = ledger.all_evidence(case_id)
     for heading, statuses in (

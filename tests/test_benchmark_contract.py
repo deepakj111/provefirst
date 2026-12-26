@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from provefirst.gateway import KINDS, Gateway
+from provefirst.gateway import Gateway, System
 from provefirst.ledger import Ledger, Status
-from provefirst.snapshot import Snapshot
+from provefirst.snapshot import KINDS, Snapshot
 
 BENCH = Path(__file__).parent.parent / "bench"
 CASE = BENCH / "benchmark/trainticket/startup/1"
@@ -63,7 +63,8 @@ def replies(tmp_path, monkeypatch):
     def run(calls):
         async def go():
             async with Client(CloudOpsMCP(ServerSettings.from_env()).server) as client:
-                gate = Gateway(client, ledger, "a", Snapshot.load(CASE))
+                system = System(client, KINDS, Snapshot.load(CASE).status, live=False)
+                gate = Gateway(system, ledger, "a")
                 tools = {tool.name for tool in (await client.list_tools()).tools}
                 return gate, tools, [await gate.call(tool, query) for tool, query in calls]
 

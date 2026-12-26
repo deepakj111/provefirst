@@ -12,6 +12,19 @@ from pathlib import Path
 from provefirst.ledger import Status
 
 NEGATIVE = re.compile(r"No resources found|No [a-z]+ found\.$|Error from server \(NotFound\)")
+# The benchmark's tools, and what a quote from each can support.
+KINDS = {
+    "GetResources": "state",
+    "DescribeResource": "state",
+    "GetAppYAML": "state",
+    "GetClusterConfiguration": "state",
+    "CheckServiceConnectivity": "state",
+    "CheckNodeServiceStatus": "state",
+    "GetServiceDependencies": "text",
+    "GetErrorLogs": "text",
+    "GetRecentLogs": "text",
+    "GetAlerts": "metric",
+}
 FORMATS = ("show_labels", "output_wide", "output_yaml")
 
 

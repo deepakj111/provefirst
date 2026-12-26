@@ -100,6 +100,10 @@ Each service's port, release, pool size and database login are one versioned rec
 that a broken shop can still be repaired. A service watches its record and restarts its web server when the record
 changes. A release selects code within one image, which is simpler than a real deployment.
 
+The agent reads the shop through [three tools](../shop/tools.py): recent metrics, log lines, and the configuration
+with what changed since it was last good. Passwords are hidden, and the tool says only whether one changed.
+Readings of the shop are never reused, since it changes while the agent looks.
+
 [Tests](../tests/test_shop.py) check that a bad release, port, pool size or password breaks checkout, and that the
 earlier configuration fixes it.
 
@@ -111,7 +115,10 @@ earlier configuration fixes it.
 | Restart a service | It is failing its own health check | None |
 
 A table maps causes to actions, and the action's target must be the diagnosed component. Causes that aren't in
-the table are handed over. Code picks the configuration version, not the model.
+the table are handed over. Code picks the configuration version, not the model. The table also names the setting each
+cause is about, and that setting must have changed since the configuration was last good. If the agent blames the
+port and only the pool size changed, nothing is proposed. The disproof test isn't built yet, so a proposal rests on
+the quote check and this one.
 
 Approval covers one exact action and its undo, and expires after ten minutes. Both are signed with a key that
 the agent process doesn't have, so the agent can't approve its own proposal or alter an approved one. Approval
@@ -170,7 +177,7 @@ code of the gate and action server are trusted.
 | Log text gives the agent orders | No tool it holds can approve or change anything | A wasted case |
 | Log text describes a believable false cause | State evidence required, precondition read again before acting | A wrong diagnosis, or an unnecessary but permitted fix |
 | The agent forges an approval | Signature key held elsewhere, checked on every attempt | Someone with access to the host. A forged row can block a fix, not cause one |
-| Secrets reach the model provider | The shop's config tool returns fingerprints, not values | Secrets printed in logs |
+| Secrets reach the model provider | The shop's configuration tool hides passwords | Secrets printed in logs |
 
 The ledger is only appended to by the application. An administrator could still edit it. The action server
 controls Docker, which is close to full control of its host, and that is acceptable only because the host is a

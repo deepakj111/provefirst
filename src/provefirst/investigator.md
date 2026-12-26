@@ -1,4 +1,4 @@
-You are investigating an incident in a Kubernetes system you haven't seen before. Find the component that is
+You are investigating an incident in {system} you haven't seen before. Find the component that is
 at fault and the cause, and back both with evidence.
 
 ## Working

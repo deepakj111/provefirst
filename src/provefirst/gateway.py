@@ -1,44 +1,46 @@
 """The agent's only way to read a system. Every result is stored before the agent sees it."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from mcp import Client
 
 from provefirst.ledger import Evidence, Ledger, Status
-from provefirst.snapshot import Snapshot
 
-# Only these tools can be called. The kind says what a quote from the result can support.
-KINDS = {
-    "GetResources": "state",
-    "DescribeResource": "state",
-    "GetAppYAML": "state",
-    "GetClusterConfiguration": "state",
-    "CheckServiceConnectivity": "state",
-    "CheckNodeServiceStatus": "state",
-    "GetServiceDependencies": "text",
-    "GetErrorLogs": "text",
-    "GetRecentLogs": "text",
-    "GetAlerts": "metric",
-}
 EXCERPT = 6000
 
 
+@dataclass(frozen=True)
+class System:
+    """Something the agent can look into, and how to read its answers."""
+
+    client: Client
+    # Only these tools can be called. The kind says what a quote from the result can support.
+    kinds: dict[str, str]
+    # What a result means, from the arguments, the text and whether the call failed.
+    status: Callable[[dict, str, bool], Status]
+    live: bool
+
+
 class Gateway:
-    def __init__(self, client: Client, ledger: Ledger, case_id: str, snapshot: Snapshot):
-        self.client = client
+    def __init__(self, system: System, ledger: Ledger, case_id: str):
+        self.system = system
         self.ledger = ledger
         self.case_id = case_id
-        self.snapshot = snapshot
 
     async def call(self, tool: str, arguments: dict) -> str:
-        if tool not in KINDS:
-            return f"Unknown tool {tool}. Available: {', '.join(KINDS)}."
+        if tool not in self.system.kinds:
+            return f"Unknown tool {tool}. Available: {', '.join(self.system.kinds)}."
         # A recorded case never changes, so repeating a query can't give new evidence.
-        evidence = self.ledger.same_call(self.case_id, tool, arguments)
+        evidence = None
+        if not self.system.live:
+            evidence = self.ledger.same_call(self.case_id, tool, arguments)
         if evidence is None:
-            result = await self.client.call_tool(tool, arguments)
+            result = await self.system.client.call_tool(tool, arguments)
             text = "\n".join(part.text for part in result.content if part.type == "text")
-            status = self.snapshot.status(arguments, text, bool(result.is_error))
+            status = self.system.status(arguments, text, bool(result.is_error))
             events = str(arguments.get("resource_type", "")).lower().startswith("event")
-            kind = "text" if events else KINDS[tool]
+            kind = "text" if events else self.system.kinds[tool]
             evidence = self.ledger.add_evidence(self.case_id, tool, arguments, status, kind, text)
         if evidence.status is Status.NOT_RECORDED:
             return (

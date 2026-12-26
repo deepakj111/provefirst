@@ -21,10 +21,11 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
 
 from provefirst.checks import Diagnosis
+from provefirst.gateway import System
 from provefirst.graph import Case, investigate
 from provefirst.ledger import Ledger
 from provefirst.model import Model, SpendingLimitReached
-from provefirst.snapshot import Snapshot
+from provefirst.snapshot import KINDS, Snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCH = ROOT / "bench"
@@ -53,6 +54,7 @@ def load_case(name: str) -> Case:
         components="\n".join(components),
         causes=root_cause_list_str.strip(),
         source="Cloud-OpsBench",
+        system="a Kubernetes system",
     )
 
 
@@ -75,8 +77,9 @@ async def run(name: str, folder: Path, model: Model) -> bool:
         AsyncSqliteSaver.from_conn_string(str(folder / "progress.db")) as saver,
         Client(serve(name, folder).server) as client,
     ):
+        system = System(client, KINDS, snapshot.status, live=False)
         try:
-            _, _, note = await investigate(load_case(name), client, snapshot, ledger, model, saver)
+            _, _, note = await investigate(load_case(name), system, ledger, model, saver)
         except SpendingLimitReached:
             return False
     (folder / "note.txt").write_text(note + "\n")

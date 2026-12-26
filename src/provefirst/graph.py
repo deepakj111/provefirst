@@ -9,15 +9,14 @@ from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from mcp import Client
 from pydantic import BaseModel, Field, ValidationError
 
 from provefirst.checks import Diagnosis, quote_check
-from provefirst.gateway import Gateway
+from provefirst.gate import gate
+from provefirst.gateway import Gateway, System
 from provefirst.handover import write_note
 from provefirst.ledger import Ledger
 from provefirst.model import Model
-from provefirst.snapshot import Snapshot
 
 MAX_CALLS = 20
 PROMPT = Path(__file__).with_name("investigator.md").read_text()
@@ -32,6 +31,7 @@ class Case:
     components: str
     causes: str
     source: str
+    system: str
 
 
 class Read(BaseModel):
@@ -78,7 +78,13 @@ def _judge(
 
 
 def build(
-    gateway: Gateway, ledger: Ledger, model: Model, tools: list[dict], case_id: str, saver
+    gateway: Gateway,
+    ledger: Ledger,
+    model: Model,
+    tools: list[dict],
+    case_id: str,
+    saver,
+    config_db: str | None,
 ) -> CompiledStateGraph:
     async def think(progress: Progress) -> dict:
         last = progress["calls"] >= MAX_CALLS - 1
@@ -124,6 +130,9 @@ def build(
             outcome = ("handed_over", "limit reached")
         return {"messages": replies, "calls": calls - progress["calls"], "outcome": outcome}
 
+    async def propose(progress: Progress) -> dict:
+        return {"outcome": gate(ledger, config_db, case_id)}
+
     # Async like the others: LangGraph runs plain functions in a thread SQLite won't accept.
     async def close(progress: Progress) -> dict:
         result, reason = progress["outcome"]
@@ -135,36 +144,55 @@ def build(
             return "close"
         return "act" if progress["messages"][-1].get("tool_calls") else "think"
 
+    def after_acting(progress: Progress) -> str:
+        if not progress["outcome"]:
+            return "think"
+        # A recorded incident has nothing to fix.
+        return "propose" if config_db and progress["outcome"][0] == "diagnosed" else "close"
+
     graph = StateGraph(Progress)
     graph.add_node("think", think)
     graph.add_node("act", act)
+    graph.add_node("propose", propose)
     graph.add_node("close", close)
     graph.add_edge(START, "think")
     graph.add_conditional_edges("think", after_thinking, ["think", "act", "close"])
-    graph.add_conditional_edges("act", lambda p: "close" if p["outcome"] else "think")
+    graph.add_conditional_edges("act", after_acting, ["think", "propose", "close"])
+    # A case with a proposal stays open until its outcome is known.
+    graph.add_conditional_edges(
+        "propose", lambda p: END if p["outcome"][0] == "proposed" else "close", [END, "close"]
+    )
     graph.add_edge("close", END)
     return graph.compile(checkpointer=saver)
 
 
 async def investigate(
-    case: Case, client: Client, snapshot: Snapshot, ledger: Ledger, model: Model, saver
+    case: Case, system: System, ledger: Ledger, model: Model, saver, config_db: str | None = None
 ) -> tuple[str, str, str]:
-    """Run a case to its end, or carry on from where an earlier run stopped."""
+    """Run a case to its end or to a proposal, or carry on from where an earlier run stopped.
+
+    Returns the result, the reason or the ID of the proposed action, and the note. Fixes are only
+    proposed if there is a configuration database.
+    """
     ledger.open_case(case.id, case.symptom, case.source)
-    listed = (await client.list_tools()).tools
+    listed = (await system.client.list_tools()).tools
     tools = [_function(t.name, t.description or "", t.input_schema) for t in listed] + OWN_TOOLS
-    gateway = Gateway(client, ledger, case.id, snapshot)
-    app = build(gateway, ledger, model, tools, case.id, saver)
+    gateway = Gateway(system, ledger, case.id)
+    app = build(gateway, ledger, model, tools, case.id, saver, config_db)
     config = {"configurable": {"thread_id": case.id}, "recursion_limit": 3 * MAX_CALLS}
 
     start = None
     if not (await app.aget_state(config)).values:
-        prompt = PROMPT.format(components=case.components, causes=case.causes)
+        prompt = PROMPT.format(system=case.system, components=case.components, causes=case.causes)
         opening = [
             {"role": "system", "content": prompt},
             {"role": "user", "content": case.symptom},
         ]
         start = {"messages": opening, "calls": 0, "outcome": None}
-    if ledger.closed(case.id) is None:
+    if not ledger.closed(case.id) and not ledger.proposed(case.id):
         await app.ainvoke(start, config, durability="sync")
-    return ledger.closed(case.id)
+    if closed := ledger.closed(case.id):
+        return closed
+    action = ledger.proposed(case.id)
+    note = write_note(ledger, case.id, "proposed", f"restore {action.target}")
+    return "proposed", action.id, note

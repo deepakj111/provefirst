@@ -16,6 +16,7 @@ from psycopg.types.json import Jsonb
 
 from provefirst import actions
 from provefirst.approval import decide, sign
+from provefirst.gate import propose_restore
 from provefirst.ledger import Ledger
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "shop"))
@@ -58,7 +59,7 @@ def approved(tmp_path, target):
     path = tmp_path / "ledger.db"
     ledger = Ledger(path)
     ledger.open_case("a", "orders fail", "test")
-    action = actions.propose_restore(ledger, READER, "a", target)
+    action = propose_restore(ledger, READER, "a", target, "pool_size")
     decide(ledger, KEY, action.id, "approved", "test")
     return path, action
 
@@ -250,7 +251,7 @@ def test_an_unreachable_target_is_unknown_and_can_be_tried_again(approved):
 def test_the_agent_cannot_skip_approval_by_writing_to_the_ledger(tmp_path, target):
     ledger = Ledger(tmp_path / "ledger.db")
     ledger.open_case("a", "orders fail", "test")
-    action = actions.propose_restore(ledger, READER, "a", target)
+    action = propose_restore(ledger, READER, "a", target, "pool_size")
     expires = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
     forged = sign(b"a guess", action, "approved", "test", expires)
     ledger.add_approval(action.id, "approved", "test", expires, forged)
@@ -264,7 +265,14 @@ def test_a_good_configuration_is_never_replaced(tmp_path, approved):
     apply(path, action)
     ledger = Ledger(tmp_path / "second.db")
     ledger.open_case("b", "orders fail", "test")
-    assert actions.propose_restore(ledger, READER, "b", action.target) is None
+    assert propose_restore(ledger, READER, "b", action.target, "pool_size") is None
+
+
+def test_an_unrelated_change_is_not_a_reason_to_restore(tmp_path, target):
+    """The pool size changed, so a diagnosis of a wrong port doesn't hold."""
+    ledger = Ledger(tmp_path / "ledger.db")
+    ledger.open_case("a", "orders fail", "test")
+    assert propose_restore(ledger, READER, "a", target, "port") is None
 
 
 def test_the_agent_login_cannot_change_configuration(target):

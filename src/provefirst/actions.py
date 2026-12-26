@@ -9,29 +9,12 @@ The key is read from PROVEFIRST_APPROVAL_KEY and the login from PROVEFIRST_CONFI
 
 import os
 import sys
-import uuid
 
 import psycopg
 from mcp.server import MCPServer
 
 from provefirst.approval import genuine
 from provefirst.ledger import Action, Approval, Ledger
-
-
-def propose_restore(ledger: Ledger, config_db: str, case_id: str, service: str) -> Action | None:
-    """Propose going back to the last good configuration, unless the service already has it."""
-    with psycopg.connect(config_db) as db:
-        row = db.execute(
-            "SELECT c.revision, g.revision FROM current c "
-            "JOIN history h USING (service, revision) "
-            "JOIN LATERAL (SELECT revision, content FROM history WHERE service = c.service AND good "
-            "ORDER BY revision DESC LIMIT 1) g ON g.content <> h.content WHERE c.service = %s",
-            (service,),
-        ).fetchone()
-    if row is None:
-        return None
-    action_id = f"A-{uuid.uuid4().hex[:12]}"
-    return ledger.add_action(Action(action_id, case_id, "restore_config", service, *row))
 
 
 def apply(ledger: Ledger, config_db: str, key: bytes, action_id: str) -> tuple[str, str]:

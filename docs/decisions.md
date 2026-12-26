@@ -58,8 +58,10 @@ investigator's conversation.
 
 ### MCP where there is a process boundary
 
-The benchmark's tools and the action server are separate processes and speak MCP. The gateway runs inside the
-agent, so it is a normal module. Tools are called with the official SDK because `langchain-mcp-adapters` 0.3.2
+The shop's tools and the action server are separate processes and speak MCP. The tools have the shop's read login and
+use Docker to read logs, and the action server has the only login that can change anything. The benchmark also
+provides its tools as an MCP server, which runs inside the agent's process. The gateway runs there too, so it is a
+normal module. Tools are called with the official SDK because `langchain-mcp-adapters` 0.3.2
 needs version 1 and the benchmark server needs version 2.
 
 ### SQLite for the ledger, Postgres for the shop
