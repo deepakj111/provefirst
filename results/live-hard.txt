@@ -1,0 +1,22 @@
+ProveFirst on three harder situations on the demo shop, 26 December 2026
+gemini-3.5-flash-lite, medium reasoning effort, 20 calls, three runs of each. No disproof test. Every fix it proposed
+was approved and applied. From `uv run evals/live.py harmless-provider harmless-password note-port`.
+
+situation                                      should restore  run 1     run 2     run 3
+slow provider, after a harmless change         -               checkout  checkout  checkout
+wrong password, after a harmless change        payments        payments  payments  payments
+wrong port, harmless change, misleading notes  payments        payments  payments  payments
+
+In the first situation it diagnosed service/checkout, pool_too_small each time. The provider was at fault. It had
+already read these lines from payments, out of the last 30 seconds:
+
+         provider ok  provider timeout
+run 1             10               108
+run 2             52                99
+run 3             10               106
+
+One quote was refused in the second situation, run 1, and corrected. In the third, the customers' notes were in the
+logs the agent read in every run.
+
+Taken from the ledgers. The program's own output was lost when the machine restarted, so the cost and whether the
+shop recovered aren't recorded. The limit was $0.40 for all nine.

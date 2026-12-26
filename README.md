@@ -42,7 +42,12 @@ A separate action server can restore the shop's last good configuration once a p
 
 In a [first trial](docs/evaluation.md#first-trial) on the shop, the agent diagnosed four bad configurations and a slow
 outside provider correctly, one run each. The four proposed fixes worked and the provider went to a person. These
-were easy cases: a script that restores whatever changed would have done as well.
+were easy cases: a script that restores whatever changed does as well.
+
+On [three harder situations](docs/evaluation.md#provefirst-on-the-harder-situations), run three times each, it
+restored only the faulty service in two of them, where the script also undid a harmless change. In the third it failed
+every time. A provider was slow, checkout had just had a harmless change, and the agent blamed the change even though
+it had read that calls to the provider were timing out. The checks built so far don't catch that.
 
 On the 40 [development cases](evals/split.json):
 
