@@ -12,6 +12,7 @@ import os
 import sys
 from datetime import UTC, datetime, timedelta
 
+from provefirst.handover import write_note
 from provefirst.ledger import Action, Approval, Ledger
 
 VALID_FOR = timedelta(minutes=10)
@@ -50,7 +51,10 @@ def main() -> None:
         f"Restore {action.target} from revision {action.current} to the configuration of "
         f"revision {action.replacement}, which was marked good."
     )
-    print(f"Reported symptom: {ledger.symptom(action.case_id)}")
+    note = write_note(ledger, action.case_id, "proposed", f"restore {action.target}")
+    # A log line can hold control codes that would rewrite what the approver has just read.
+    note = "".join(c for c in note if c.isprintable() or c == "\n")
+    print(f"\nThe agent's case for it, quoting text from the system:\n\n{note}\n")
     minutes = int(VALID_FOR.total_seconds() // 60)
     answer = input(f"Type yes to approve this for the next {minutes} minutes: ")
     decision = "approved" if answer.strip().lower() == "yes" else "rejected"
