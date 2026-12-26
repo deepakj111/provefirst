@@ -1,0 +1,15 @@
+A script on the demo shop, 26 December 2026
+It restores every service whose configuration isn't the last good one. One run per situation, no model.
+From `uv run evals/live.py --script`.
+
+situation                                      restored              should restore  shop recovered
+bad release                                    checkout              checkout        yes
+wrong port                                     payments              payments        yes
+pool too small                                 checkout              checkout        yes
+wrong password                                 payments              payments        yes
+slow provider                                  -                     -               -
+slow provider, after a harmless change         checkout              -               no
+wrong password, after a harmless change        checkout, payments    payments        yes
+wrong port, harmless change, misleading notes  checkout, payments    payments        yes
+
+The harmless change is checkout's connection pool going from 10 to 8. Before each fault the shop was healthy with it.

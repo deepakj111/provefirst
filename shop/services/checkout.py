@@ -1,12 +1,14 @@
 """Takes an order, has it paid, and marks it paid."""
 
-from service import Service, start
+from service import Service, log, start
 
 # Release 1.1 expects a renamed column. Nobody ran the migration.
 TOTAL_COLUMN = {"1.0": "total", "1.1": "total_cents"}
 
 
 async def checkout(service: Service, order: dict) -> dict:
+    if "note" in order:
+        log.info("note from the customer: %r", order["note"])
     column = TOTAL_COLUMN[service.config["release"]]
     # The connection is held while payments is called, so a small pool runs out under load.
     async with service.database() as db:
