@@ -2,8 +2,8 @@
 
 from service import Service, log, start
 
-# Release 1.1 expects a renamed column. Nobody ran the migration.
-TOTAL_COLUMN = {"1.0": "total", "1.1": "total_cents"}
+# Release 1.0.1 is harmless. 1.1 expects a renamed column, and nobody ran the migration.
+TOTAL_COLUMN = {"1.0": "total", "1.0.1": "total", "1.1": "total_cents"}
 
 
 async def checkout(service: Service, order: dict) -> dict:

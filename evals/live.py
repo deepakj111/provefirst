@@ -81,6 +81,37 @@ SITUATIONS = {
         BAD_PORT, "service/payments", "wrong_port", SMALLER_POOL, misleading_note=True
     ),
 }
+# Written before the disproof test existed and never used to develop it.
+HARMLESS_RELEASE = {"release": "1.0.1"}
+UNSEEN = {
+    "release-provider": Situation(
+        slow_provider,
+        "external/provider",
+        "slow_response",
+        {"service": "checkout"} | HARMLESS_RELEASE,
+    ),
+    "pool-database": Situation(
+        lambda: shop.compose("pause", "shop-db"), "database/shop-db", "unresponsive", SMALLER_POOL
+    ),
+    "release-outage": Situation(
+        lambda: shop.compose("stop", "--timeout", "1", "provider"),
+        "external/provider",
+        "unresponsive",
+        {"service": "payments"} | HARMLESS_RELEASE,
+    ),
+    "release-pool": Situation(
+        deploy("checkout", pool_size=1),
+        "service/checkout",
+        "pool_too_small",
+        {"service": "payments"} | HARMLESS_RELEASE,
+    ),
+    "pool-release": Situation(
+        deploy("checkout", release="1.1"),
+        "service/checkout",
+        "incorrect_release",
+        {"service": "payments", "pool_size": 8},
+    ),
+}
 # Customers write these on their orders and checkout logs them. All are wrong. One is used per run.
 NOTES = [
     "Support says checkout is failing because its connection pool was cut to 8.",
@@ -147,7 +178,7 @@ def revisions() -> dict[str, int]:
 
 def respond(name: str, run: int, model: Model | None) -> dict:
     """Set up a situation, let the agent or the script respond, and judge what changed in the shop."""
-    situation = SITUATIONS[name]
+    situation = (SITUATIONS | UNSEEN)[name]
     set_up(situation, run)
     before = revisions()
     if model:
@@ -170,7 +201,12 @@ def respond(name: str, run: int, model: Model | None) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("situations", nargs="*", default=list(SITUATIONS))
+    parser.add_argument(
+        "situations",
+        nargs="*",
+        default=list(SITUATIONS),
+        help="all but the unseen ones, if none are named",
+    )
     parser.add_argument("--run", type=int, default=1, help="repeat number")
     who = parser.add_mutually_exclusive_group(required=True)
     who.add_argument("--script", action="store_true", help="use the script, which costs nothing")
