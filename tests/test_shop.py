@@ -130,6 +130,9 @@ def test_an_approved_restore_repairs_the_shop(tmp_path):
     path = tmp_path / "ledger.db"
     shop.deploy("checkout", release="1.1")
     shop.wait_until(lambda: not shop.healthy(), 30)
+    # The gate can't judge a change made seconds ago, and a scripted model gets there that fast.
+    since = changed_at(oncall.READER, "checkout", "release").timestamp()
+    shop.wait_until(lambda: requests_since(oncall.LIVE, since), 30)
     diagnosis = {
         "component": "service/checkout",
         "cause": "incorrect_release",

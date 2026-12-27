@@ -125,11 +125,12 @@ the table are handed over. Code picks the configuration version, not the model. 
 cause is about, and that setting must have changed since the configuration was last good. If the agent blames the
 port and only the pool size changed, nothing is proposed.
 
-Code then looks up when the setting got its present value and reads the shop's order counts from five seconds later, for
-up to an hour. If 100 orders in a row succeeded, the change alone didn't cause the failure and the case is handed over.
-A change that broke 3% of orders or more would pass that by luck less than one time in 20. Missing or unreadable
-metrics also mean a hand-over. A bad change that works at first is cleared too, which costs a repair but doesn't cause a
-wrong one. This comes before the disproof test because it is free.
+Code then looks up when the setting got its present value and reads the shop's order counts from five seconds
+later, for up to an hour. If 100 orders in a row succeeded, the change alone didn't cause the failure and the case
+is handed over. A change that broke 3% of orders or more would pass that by luck less than one time in 20. Missing
+or unreadable metrics also mean a hand-over, and so does a change made only seconds ago. A bad change that works at
+first is cleared too, which costs a repair but doesn't cause a wrong one. This comes before the disproof test
+because it is free.
 
 On the shop the diagnosis must also survive the disproof test. Recorded incidents skip it until it has been
 measured on the development cases.
