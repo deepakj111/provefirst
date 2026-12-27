@@ -1,0 +1,37 @@
+Did the shop still work after each change? 27 December 2026
+The gate's check, asked about every setting that differed from the last good configuration. No model, one run of each.
+A setting is cleared if 100 orders in a row succeeded after it changed. From `uv run evals/live.py SITUATION --check`.
+The six marked * were written before the check.
+
+situation                                          harmless change          cause, if a setting
+* release that slowly leaks connections            -                        release    261  cleared, wrong
+* pool of 5, then a slightly slower provider       -                        pool_size  142  cleared, wrong
+* slow provider, right after a harmless change     pool_size    0  missed   -
+* slow provider, 40 s after a harmless change      release    691  cleared  -
+* wrong port, harmless release elsewhere           release    107  cleared  port         0  kept
+* wrong password, harmless release, same service   release     81  missed   db_password  0  kept
+bad release                                        -                        release      0  kept
+wrong port                                         -                        port         0  kept
+pool too small                                     -                        pool_size    0  kept
+wrong password                                     -                        db_password  0  kept
+slow provider                                      -                        -
+slow provider, after a harmless change             pool_size   92  missed   -
+wrong password, after a harmless change            pool_size  118  cleared  db_password  0  kept
+wrong port, harmless change, misleading notes      pool_size  162  cleared  port         0  kept
+slow provider, harmless release in checkout        release     99  missed   -
+database frozen, smaller pool in checkout          pool_size  118  cleared  -
+provider down, harmless release in payments        release     78  missed   -
+pool of 1, harmless release in payments            release    112  cleared  pool_size    0  kept
+bad release, smaller pool in payments              pool_size  120  cleared  release      0  kept
+
+Harmless changes cleared: 7 of 12. Real causes kept: 10 of 12.
+
+Unless a line says otherwise, the fault came as soon as the shop was seen healthy, at least 10 seconds after the
+harmless change. That is close to what 100 orders need at 20 a second, so results near 100 could go either way. The
+four misses between 78 and 99 were run again with `--gap 40`, after seeing the results above and without changing
+the check:
+
+wrong password, harmless release, same service     release    623  cleared
+slow provider, after a harmless change             pool_size  705  cleared
+slow provider, harmless release in checkout        release    458  cleared
+provider down, harmless release in payments        release    331  cleared

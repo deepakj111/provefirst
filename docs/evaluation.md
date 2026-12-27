@@ -257,6 +257,33 @@ database is frozen, for example. [The results](../results/live-unseen.txt) list 
 There was no run of these situations without the test, so the table shows what the test did with each diagnosis, not
 how much better the whole agent got.
 
+### Did it work after the change?
+
+In all the wrong diagnoses above that blamed a harmless change, the shop had worked after that change, and nothing had
+checked. The gate now does, without a model: it hands the case over if 100 orders in a row succeeded after the blamed
+setting changed. Six situations were written before the check, three of them meant to fool it.
+
+[The check was asked](../results/live-check.txt) about every changed setting in all 19 situations, once each:
+
+| | Cleared | Kept as a possible cause |
+| --- | ---: | ---: |
+| 12 harmless changes | 7 | 5 |
+| 12 real causes | 2 | 10 |
+
+The two real causes it cleared were expected: a release that leaks connections for twenty seconds before it fails, and
+a smaller pool that is enough until the provider slows down a little. Those would be handed to a person instead of
+repaired. One missed harmless change was expected too, because the fault followed it at once.
+
+The other four misses had 78 to 99 orders in a row. These situations wait about 10 seconds between the change and
+the fault, and at 20 orders a second that is barely 100. I kept the limit where it was and ran those four again
+with 40 seconds in between. All four were cleared, with 331 to 705 orders. That rerun was chosen after seeing the
+first results.
+
+The script gets 8 of the 19 situations right by restoring whatever changed. If it skipped the settings this check
+clears, it would get 13 right, with needless restores in 4 instead of 11 and 2 repairs missed. Both counts are worked
+out from which settings changed and what the check said, not from running the script again. An agent that reads logs
+and metrics has to do better than that to be worth its cost.
+
 ## Crash tests
 
 [These tests](../tests/test_actions.py) run the action server's apply step in a process of its own, kill that process

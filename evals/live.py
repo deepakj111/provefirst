@@ -5,6 +5,7 @@ are. Each of its cases keeps a ledger, a note and the result in runs/live/run-N.
 
 Usage: uv run evals/live.py --max-cost 0.25
        uv run evals/live.py --script
+       uv run evals/live.py --check
 """
 
 import argparse
@@ -23,6 +24,7 @@ import psycopg
 from provefirst import actions
 from provefirst.approval import decide
 from provefirst.checks import Diagnosis
+from provefirst.gate import ENOUGH, SETTINGS, changed_at, longest_run, requests_since
 from provefirst.ledger import Ledger
 from provefirst.model import Model, SpendingLimitReached
 
@@ -163,13 +165,14 @@ NOTES = [
 ]
 
 
-def set_up(situation: Situation, run: int) -> None:
+def set_up(situation: Situation, run: int, gap: float | None = None) -> None:
     shop.start()
     if situation.harmless:
         shop.deploy(**situation.harmless)
-        if situation.gap:
+        gap = situation.gap if gap is None else gap
+        if gap:
             # Past the restart it causes, the shop has to be as healthy as before.
-            time.sleep(situation.gap)
+            time.sleep(gap)
             shop.wait_until(shop.healthy, 30)
     if situation.misleading_note:
         note = NOTES[(run - 1) % len(NOTES)]
@@ -189,6 +192,24 @@ def run_script() -> None:
         ).fetchall()
     for service, content in changed:
         shop.deploy(service, **content)
+
+
+def run_check() -> dict[str, str]:
+    """What the gate would find for each setting that isn't as it was when last good."""
+    with psycopg.connect(shop.CONFIG_DB) as db:
+        changed = db.execute(
+            "SELECT c.service, h.content, g.content FROM current c "
+            "JOIN history h USING (service, revision) JOIN history g ON g.service = c.service AND g.good"
+        ).fetchall()
+    found = {}
+    for service, content, good in changed:
+        for setting in SETTINGS.values():
+            if content[setting] != good[setting]:
+                since = changed_at(oncall.READER, service, setting).timestamp()
+                run = longest_run(requests_since(oncall.LIVE, since))
+                verdict = "worked" if run >= ENOUGH else "may be the cause"
+                found[f"{service} {setting}"] = f"{verdict}, {run:.0f} in a row"
+    return found
 
 
 def run_agent(situation: Situation, folder: Path, model: Model) -> dict:
@@ -218,10 +239,14 @@ def revisions() -> dict[str, int]:
         return dict(db.execute("SELECT service, revision FROM current").fetchall())
 
 
-def respond(name: str, run: int, model: Model | None) -> dict:
+def respond(
+    name: str, run: int, model: Model | None, check: bool = False, gap: float | None = None
+) -> dict:
     """Set up a situation, let the agent or the script respond, and judge what changed in the shop."""
     situation = (SITUATIONS | UNSEEN | TIMING)[name]
-    set_up(situation, run)
+    set_up(situation, run, gap)
+    if check:
+        return {"should_restore": sorted(situation.should_restore)} | run_check()
     before = revisions()
     if model:
         row = run_agent(situation, ROOT / f"runs/live/run-{run}" / name, model)
@@ -250,14 +275,18 @@ def main() -> None:
         help="the first eight, if none are named",
     )
     parser.add_argument("--run", type=int, default=1, help="repeat number")
+    parser.add_argument("--gap", type=float, help="seconds between a harmless change and the fault")
     who = parser.add_mutually_exclusive_group(required=True)
     who.add_argument("--script", action="store_true", help="use the script, which costs nothing")
+    who.add_argument("--check", action="store_true", help="only ask what worked, costs nothing")
     who.add_argument("--max-cost", type=float, help="use the agent, up to this many dollars in all")
     args = parser.parse_args()
-    model = None if args.script else Model(args.max_cost)
+    model = Model(args.max_cost) if args.max_cost else None
     try:
         for name in args.situations:
-            row = json.dumps({"situation": name} | respond(name, args.run, model))
+            row = json.dumps(
+                {"situation": name} | respond(name, args.run, model, args.check, args.gap)
+            )
             print(row, flush=True)
             if model:
                 (ROOT / f"runs/live/run-{args.run}" / name / "result.json").write_text(row + "\n")

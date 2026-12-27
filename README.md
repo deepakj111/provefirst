@@ -23,7 +23,8 @@ All five are built. Step 3 is the weakest: it let three of seven wrong diagnoses
 2. Its diagnosis names a component and a cause, and quotes stored results. Code checks the quotes.
 3. A separate model call, which doesn't see the agent's reasoning, writes a test that could show the diagnosis
    is wrong. Code runs the test and compares the result.
-4. If both pass and the cause has a listed fix, the agent may propose it. A person approves it.
+4. Code also checks that the blamed setting changed, and that requests didn't keep succeeding after it did. If all of
+   this passes and the cause has a listed fix, the agent may propose it. A person approves it.
 5. If anything is missing, the case goes to a person with what was confirmed, what was ruled out, and the best
    guess marked as unconfirmed.
 
@@ -54,6 +55,12 @@ The disproof test, step 3, was added for this and tried on
 seven wrong diagnoses and one of six right ones. The other three wrong ones led to a needless restore. The script made
 one in all five situations.
 
+Code now also asks [whether orders kept succeeding after the blamed
+change](docs/evaluation.md#did-it-work-after-the-change). Asked about every changed setting in 19 situations, it
+kept 10 of 12 real causes and cleared 7 of 12 harmless changes. It is wrong when a bad change takes a while to
+show, and when the fault follows a harmless change within seconds. The agent hasn't been run with it yet. With this
+check the script would get 13 of the 19 situations right instead of 8, so the agent has to beat that.
+
 On the 40 [development cases](evals/split.json):
 
 | | Answered right | Answered wrong | Handed over |
@@ -80,8 +87,8 @@ The trial showed that the benchmark's agent, as shipped, wasn't a fair opponent.
 as plain text, and 66 of 84 replies from this model were rejected for their format. With the same tools offered
 as function calls, none were.
 
-Next, in order: a better way to catch a harmless change that gets the blame, restarting a service, the final
-benchmark run, then the live comparison.
+Next, in order: running the agent with that check, restarting a service, the final benchmark run, then the live
+comparison.
 
 ## Try it on a recorded incident
 
