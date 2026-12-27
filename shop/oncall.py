@@ -14,6 +14,7 @@ from pathlib import Path
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from mcp import Client, StdioServerParameters
 
+from provefirst.gate import Live
 from provefirst.gateway import System
 from provefirst.graph import Case, investigate
 from provefirst.ledger import Ledger, Status
@@ -24,6 +25,7 @@ sys.path.insert(0, str(HERE))
 import shop
 
 READER = shop.CONFIG_DB.replace("postgres:postgres", "reader:reader")
+LIVE = Live(READER, shop.PROMETHEUS, 'requests_total{job="checkout"}')
 ACTIONS = "http://127.0.0.1:18100/mcp"
 TOOLS = StdioServerParameters(command=sys.executable, args=[str(HERE / "tools.py")])
 KINDS = {"GetConfiguration": "state", "GetMetrics": "metric", "GetLogs": "text"}
@@ -57,9 +59,7 @@ async def run(name: str, folder: Path, model: Model) -> tuple[str, str, str]:
         Client(TOOLS) as client,
     ):
         system = System(client, KINDS, status, live=True)
-        return await investigate(
-            case, system, Ledger(folder / "ledger.db"), model, saver, config_db=READER
-        )
+        return await investigate(case, system, Ledger(folder / "ledger.db"), model, saver, LIVE)
 
 
 async def apply(action_id: str) -> str:

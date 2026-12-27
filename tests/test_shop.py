@@ -4,6 +4,7 @@ import asyncio
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -11,6 +12,7 @@ import psycopg
 import pytest
 from mcp import Client
 
+from provefirst.gate import ENOUGH, changed_at, longest_run, requests_since
 from provefirst.ledger import Ledger
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "shop"))
@@ -60,6 +62,23 @@ def test_a_bad_configuration_breaks_checkout_until_it_is_restored(service, good,
         shop.wait_until(lambda: shop.total("outgoing_calls_total", **labels) > 10, 20)
     shop.wait_until(lambda: shop.total("requests_total", job="checkout", outcome="error") > 10, 20)
     shop.deploy(service, **good)
+    shop.wait_until(shop.healthy, 30)
+
+
+def test_a_harmless_change_is_told_apart_from_a_bad_one():
+    def worked(setting: str) -> bool:
+        since = changed_at(oncall.READER, "checkout", setting).timestamp()
+        return longest_run(requests_since(oncall.LIVE, since)) >= ENOUGH
+
+    shop.deploy("checkout", pool_size=8)
+    shop.wait_until(lambda: worked("pool_size"), 30)
+    shop.deploy("checkout", release="1.1")
+    shop.wait_until(lambda: not shop.healthy(), 30)
+    # As long as the harmless change needed, so there was time for it to look harmless too.
+    time.sleep(15)
+    assert worked("pool_size")
+    assert not worked("release")
+    shop.deploy("checkout", release="1.0", pool_size=10)
     shop.wait_until(shop.healthy, 30)
 
 

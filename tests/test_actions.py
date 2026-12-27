@@ -16,7 +16,7 @@ from psycopg.types.json import Jsonb
 
 from provefirst import actions
 from provefirst.approval import decide, sign
-from provefirst.gate import propose_restore
+from provefirst.gate import changed_at, propose_restore
 from provefirst.ledger import Ledger
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "shop"))
@@ -273,6 +273,22 @@ def test_an_unrelated_change_is_not_a_reason_to_restore(tmp_path, target):
     ledger = Ledger(tmp_path / "ledger.db")
     ledger.open_case("a", "orders fail", "test")
     assert propose_restore(ledger, READER, "a", target, "port") is None
+
+
+def test_a_setting_is_dated_from_when_it_got_its_present_value(target):
+    # The pool goes from 10 to 1 at 10:00, to 10 at 11:00 and to 1 at 12:00. At 13:00 only the port changes.
+    later = [({"pool_size": 10}, 11), ({"pool_size": 1}, 12), ({"pool_size": 1, "port": 1}, 13)]
+    with psycopg.connect(shop.CONFIG_DB) as db:
+        for revision, (content, hour) in enumerate(later, 3):
+            db.execute(
+                "INSERT INTO history (service, revision, content, changed_at) "
+                "VALUES (%s, %s, %s, %s)",
+                (target, revision, Jsonb(content), datetime(2026, 1, 1, hour, tzinfo=UTC)),
+            )
+        db.execute("UPDATE current SET revision = 5 WHERE service = %s", (target,))
+    assert changed_at(READER, target, "pool_size").hour == 12
+    assert changed_at(READER, target, "port").hour == 13
+    assert changed_at(READER, target, "release") is None
 
 
 def test_the_agent_login_cannot_change_configuration(target):

@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from provefirst.checks import Diagnosis, quote_check
 from provefirst.disproof import disprove
-from provefirst.gate import gate
+from provefirst.gate import Live, propose, refusal
 from provefirst.gateway import Gateway, System
 from provefirst.handover import write_note
 from provefirst.ledger import Ledger
@@ -85,7 +85,7 @@ def build(
     tools: list[dict],
     case: Case,
     saver,
-    config_db: str | None,
+    live: Live | None,
 ) -> CompiledStateGraph:
     case_id = case.id
     about = {"system": case.system, "components": case.components, "causes": case.causes}
@@ -135,12 +135,15 @@ def build(
         return {"messages": replies, "calls": calls - progress["calls"], "outcome": outcome}
 
     async def challenge(progress: Progress) -> dict:
+        # First what code can decide alone, because the disproof test has to be paid for.
+        if reason := refusal(ledger, live, case_id):
+            return {"outcome": ("handed_over", reason)}
         result, reason = await disprove(gateway, ledger, model, about, tools)
         outcome = None if result == "survived" else ("handed_over", f"{result}: {reason}")
         return {"outcome": outcome}
 
-    async def propose(progress: Progress) -> dict:
-        return {"outcome": gate(ledger, config_db, case_id)}
+    async def fix(progress: Progress) -> dict:
+        return {"outcome": propose(ledger, live.config_db, case_id)}
 
     # Async like the others: LangGraph runs plain functions in a thread SQLite won't accept.
     async def close(progress: Progress) -> dict:
@@ -157,13 +160,13 @@ def build(
         if not progress["outcome"]:
             return "think"
         # A recorded incident has nothing to fix.
-        return "challenge" if config_db and progress["outcome"][0] == "diagnosed" else "close"
+        return "challenge" if live and progress["outcome"][0] == "diagnosed" else "close"
 
     graph = StateGraph(Progress)
     graph.add_node("think", think)
     graph.add_node("act", act)
     graph.add_node("challenge", challenge)
-    graph.add_node("propose", propose)
+    graph.add_node("propose", fix)
     graph.add_node("close", close)
     graph.add_edge(START, "think")
     graph.add_conditional_edges("think", after_thinking, ["think", "act", "close"])
@@ -180,18 +183,18 @@ def build(
 
 
 async def investigate(
-    case: Case, system: System, ledger: Ledger, model: Model, saver, config_db: str | None = None
+    case: Case, system: System, ledger: Ledger, model: Model, saver, live: Live | None = None
 ) -> tuple[str, str, str]:
     """Run a case to its end or to a proposal, or carry on from where an earlier run stopped.
 
     Returns the result, the reason or the ID of the proposed action, and the note. Fixes are only
-    proposed if there is a configuration database.
+    proposed for a live system.
     """
     ledger.open_case(case.id, case.symptom, case.source)
     listed = (await system.client.list_tools()).tools
     tools = [_function(t.name, t.description or "", t.input_schema) for t in listed]
     gateway = Gateway(system, ledger, case.id)
-    app = build(gateway, ledger, model, tools, case, saver, config_db)
+    app = build(gateway, ledger, model, tools, case, saver, live)
     config = {"configurable": {"thread_id": case.id}, "recursion_limit": 3 * MAX_CALLS}
 
     start = None

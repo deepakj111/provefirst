@@ -1,6 +1,7 @@
 """The note a person gets when a case closes, built from ledger rows."""
 
 from provefirst.checks import Diagnosis
+from provefirst.gate import SINCE_CHANGE
 from provefirst.ledger import Ledger, Status
 
 
@@ -22,12 +23,13 @@ def write_note(ledger: Ledger, case_id: str, result: str, reason: str) -> str:
             lines.append(f"  Problem with the evidence: {problem}")
     else:
         lines.append("No diagnosis was reached.")
+    evidence = ledger.all_evidence(case_id)
+    lines += [item.output for item in evidence if item.tool == SINCE_CHANGE and item.output]
     for attempt in (1, 2):
         if tested := ledger.test_result(case_id, attempt):
             lines.append(f"Test {attempt}: {tested[0]}, {tested[1]}")
     lines.append(f"{'Proposed' if result == 'proposed' else f'Closed as {result}'}: {reason}")
 
-    evidence = ledger.all_evidence(case_id)
     for heading, statuses in (
         ("Looked at", (Status.DATA, Status.EMPTY)),
         ("Couldn't be checked", (Status.NOT_RECORDED, Status.ERROR)),

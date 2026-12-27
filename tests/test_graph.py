@@ -11,6 +11,7 @@ import pytest
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from provefirst import graph
+from provefirst.gate import Live
 from provefirst.gateway import System
 from provefirst.graph import Case, investigate
 from provefirst.ledger import Ledger
@@ -82,13 +83,13 @@ class Source:
         return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], is_error=False)
 
 
-def run(folder, script, config_db=None, test=None):
+def run(folder, script, live=None, test=None):
     async def go():
         async with AsyncSqliteSaver.from_conn_string(str(folder / "progress.db")) as saver:
             ledger = Ledger(folder / "ledger.db")
             model = Model(folder, script, test)
             system = System(Source(), KINDS, Snapshot({}, {}).status, live=False)
-            closed = await investigate(CASE, system, ledger, model, saver, config_db)
+            closed = await investigate(CASE, system, ledger, model, saver, live)
             return closed, ledger, model
 
     return asyncio.run(go())
@@ -198,7 +199,7 @@ def test_a_killed_case_resumes_without_repeating_work(
     assert sorted(turns) == sorted([0, 1, 2, 3, *repeated])
 
 
-NOWHERE = "postgresql://127.0.0.1:1/none"
+NOWHERE = Live("postgresql://127.0.0.1:1/none", "http://127.0.0.1:1", "requests_total")
 
 
 def disproof(right, rival):
@@ -212,15 +213,14 @@ def disproof(right, rival):
 
 
 def test_a_cause_without_a_listed_fix_goes_to_a_person(tmp_path):
-    # The database isn't reachable, so this also shows that it isn't needed to decide.
-    test = disproof("Connection refused", "timed out")
-    (result, reason, _), ledger, _ = run(tmp_path, SCRIPT, NOWHERE, test)
+    # Nothing is reachable and no test is scripted, so this also shows that neither is needed to decide.
+    (result, reason, _), ledger, _ = run(tmp_path, SCRIPT, NOWHERE)
     assert (result, reason) == ("handed_over", "no listed fix for bad_port")
     assert ledger.proposed("a") is None
 
 
-def test_a_disproved_diagnosis_never_reaches_the_gate(tmp_path):
-    # Reaching the gate would give a different reason.
+def test_a_disproved_diagnosis_never_becomes_a_proposal(tmp_path, monkeypatch):
+    monkeypatch.setattr(graph, "refusal", lambda *_: "")
     test = disproof("timed out", "Connection refused")
     (result, reason, note), _, _ = run(tmp_path, SCRIPT, NOWHERE, test)
     assert result == "handed_over"

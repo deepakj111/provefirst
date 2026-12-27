@@ -123,8 +123,16 @@ earlier configuration fixes it.
 A table maps causes to actions, and the action's target must be the diagnosed component. Causes that aren't in
 the table are handed over. Code picks the configuration version, not the model. The table also names the setting each
 cause is about, and that setting must have changed since the configuration was last good. If the agent blames the
-port and only the pool size changed, nothing is proposed. On the shop the diagnosis must also survive
-the disproof test. Recorded incidents skip it until it has been measured on the development cases.
+port and only the pool size changed, nothing is proposed.
+
+Code then looks up when the setting got its present value and reads the shop's order counts from five seconds later, for
+up to an hour. If 100 orders in a row succeeded, the change alone didn't cause the failure and the case is handed over.
+A change that broke 3% of orders or more would pass that by luck less than one time in 20. Missing or unreadable
+metrics also mean a hand-over. A bad change that works at first is cleared too, which costs a repair but doesn't cause a
+wrong one. This comes before the disproof test because it is free.
+
+On the shop the diagnosis must also survive the disproof test. Recorded incidents skip it until it has been
+measured on the development cases.
 
 Approval covers one exact action and its undo, and expires after ten minutes. Both are signed with a key that
 the agent process doesn't have, so the agent can't approve its own proposal or alter an approved one. Approval
