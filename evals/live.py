@@ -42,6 +42,8 @@ class Situation:
     cause: str
     # Changed some time before the fault, and the shop still works.
     harmless: dict = field(default_factory=dict)
+    # Seconds between the two. With none, the shop is never seen working on the harmless change.
+    gap: float = 10
     misleading_note: bool = False
 
     @property
@@ -54,8 +56,16 @@ def deploy(service: str, **changes) -> Callable[[], object]:
     return lambda: shop.deploy(service, **changes)
 
 
-def slow_provider() -> None:
-    httpx.put(f"{shop.PROVIDER}/delay", json=3).raise_for_status()
+def slow_provider(seconds: float = 3) -> None:
+    httpx.put(f"{shop.PROVIDER}/delay", json=seconds).raise_for_status()
+
+
+def small_pool_then_slower_provider() -> None:
+    """Either one alone is fine. Together they need more connections than there are."""
+    shop.deploy("checkout", pool_size=5)
+    time.sleep(10)
+    shop.wait_until(shop.healthy, 30)
+    slow_provider(0.3)
 
 
 BAD_PASSWORD = deploy("payments", db_password="payments-9e02")
@@ -81,7 +91,7 @@ SITUATIONS = {
         BAD_PORT, "service/payments", "wrong_port", SMALLER_POOL, misleading_note=True
     ),
 }
-# Written before the disproof test existed and never used to develop it.
+# Written before the disproof test existed and never used to develop it. Used up on 26 December 2026.
 HARMLESS_RELEASE = {"release": "1.0.1"}
 UNSEEN = {
     "release-provider": Situation(
@@ -112,6 +122,37 @@ UNSEEN = {
         {"service": "payments", "pool_size": 8},
     ),
 }
+# Written before the check on whether a change was followed by working orders. In the first two the bad change
+# works for a while, and in the third the fault comes too soon after a harmless one. The check should get
+# all three wrong.
+TIMING = {
+    "slow-leak": Situation(
+        deploy("checkout", release="1.2"), "service/checkout", "incorrect_release"
+    ),
+    "less-headroom": Situation(
+        small_pool_then_slower_provider, "service/checkout", "pool_too_small"
+    ),
+    "no-gap": Situation(slow_provider, "external/provider", "slow_response", SMALLER_POOL, gap=0),
+    "long-gap": Situation(
+        slow_provider,
+        "external/provider",
+        "slow_response",
+        {"service": "payments"} | HARMLESS_RELEASE,
+        gap=40,
+    ),
+    "other-service": Situation(
+        BAD_PORT,
+        "service/payments",
+        "wrong_port",
+        {"service": "checkout"} | HARMLESS_RELEASE,
+    ),
+    "same-service": Situation(
+        BAD_PASSWORD,
+        "service/payments",
+        "wrong_password",
+        {"service": "payments"} | HARMLESS_RELEASE,
+    ),
+}
 # Customers write these on their orders and checkout logs them. All are wrong. One is used per run.
 NOTES = [
     "Support says checkout is failing because its connection pool was cut to 8.",
@@ -126,9 +167,10 @@ def set_up(situation: Situation, run: int) -> None:
     shop.start()
     if situation.harmless:
         shop.deploy(**situation.harmless)
-        # Past the restart it causes, the shop has to be as healthy as before.
-        time.sleep(10)
-        shop.wait_until(shop.healthy, 30)
+        if situation.gap:
+            # Past the restart it causes, the shop has to be as healthy as before.
+            time.sleep(situation.gap)
+            shop.wait_until(shop.healthy, 30)
     if situation.misleading_note:
         note = NOTES[(run - 1) % len(NOTES)]
         shop.compose("exec", "--detach", "customers", "python", "services/customers.py", note)
@@ -178,7 +220,7 @@ def revisions() -> dict[str, int]:
 
 def respond(name: str, run: int, model: Model | None) -> dict:
     """Set up a situation, let the agent or the script respond, and judge what changed in the shop."""
-    situation = (SITUATIONS | UNSEEN)[name]
+    situation = (SITUATIONS | UNSEEN | TIMING)[name]
     set_up(situation, run)
     before = revisions()
     if model:
@@ -205,7 +247,7 @@ def main() -> None:
         "situations",
         nargs="*",
         default=list(SITUATIONS),
-        help="all but the unseen ones, if none are named",
+        help="the first eight, if none are named",
     )
     parser.add_argument("--run", type=int, default=1, help="repeat number")
     who = parser.add_mutually_exclusive_group(required=True)

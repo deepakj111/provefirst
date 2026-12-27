@@ -2,8 +2,10 @@
 
 from service import Service, log, start
 
-# Release 1.0.1 is harmless. 1.1 expects a renamed column, and nobody ran the migration.
-TOTAL_COLUMN = {"1.0": "total", "1.0.1": "total", "1.1": "total_cents"}
+# Release 1.0.1 is harmless. 1.1 expects a renamed column, and nobody ran the migration. 1.2 works until it
+# has leaked every connection in the pool.
+TOTAL_COLUMN = {"1.0": "total", "1.0.1": "total", "1.1": "total_cents", "1.2": "total"}
+LEAK_EVERY = 40
 
 
 async def checkout(service: Service, order: dict) -> dict:
@@ -19,6 +21,8 @@ async def checkout(service: Service, order: dict) -> dict:
         body = {"order_id": order_id, "amount": order["total"]}
         await service.post("payments", "http://payments:8000/", body)
         await db.execute("UPDATE orders SET paid = true WHERE id = %s", (order_id,))
+    if service.config["release"] == "1.2" and order_id % LEAK_EVERY == 0:
+        await service.pool.getconn()
     return {"order_id": order_id}
 
 
